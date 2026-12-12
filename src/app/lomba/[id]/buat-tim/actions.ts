@@ -1,0 +1,90 @@
+"use server";
+
+import { z } from "zod";
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { CATEGORIES } from "@/lib/constants";
+import { keadaanLomba } from "@/lib/lomba";
+
+const schema = z.object({
+  name: z.string().trim().min(2, "Nama tim minimal 2 karakter.").max(40, "Nama tim maksimal 40 karakter."),
+  category: z.enum(CATEGORIES, { message: "Pilih kategori tim." }),
+  slot_total: z.coerce.number().int().min(2, "Tim minimal 2 orang.").max(3, "Tim maksimal 3 orang termasuk ketua."),
+  // Opsional. Kosong disimpan sebagai null. Yang diterima hanya https.
+  link_kontak: z
+    .string()
+    .trim()
+    .max(300, "Link kontak maksimal 300 karakter.")
+    .refine((v) => v === "" || v.startsWith("https://"), "Link kontak harus diawali https://.")
+    .refine((v) => {
+      if (v === "") return true;
+      try {
+        return new URL(v).protocol === "https:";
+      } catch {
+        return false;
+      }
+    }, "Link kontak tidak valid."),
+});
+
+export type BuatTimState = { error?: string; fieldErrors?: Record<string, string> };
+
+export async function buatTim(competitionId: string, _prev: BuatTimState, formData: FormData): Promise<BuatTimState> {
+  const parsed = schema.safeParse({
+    name: formData.get("name"),
+    category: formData.get("category"),
+    slot_total: formData.get("slot_total"),
+    link_kontak: formData.get("link_kontak") ?? "",
+  });
+  if (!parsed.success) {
+    const fieldErrors: Record<string, string> = {};
+    for (const issue of parsed.error.issues) fieldErrors[String(issue.path[0])] ??= issue.message;
+    return { error: "Periksa lagi isian kamu.", fieldErrors };
+  }
+
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/masuk");
+
+  // Cek keadaan lomba di server, karena form bisa dikirim langsung tanpa lewat tombol.
+  const { data: lomba } = await supabase
+    .from("competitions")
+    .select("status, event_date, register_deadline")
+    .eq("id", competitionId)
+    .maybeSingle();
+  if (!lomba || keadaanLomba(lomba) !== "tayang") {
+    return { error: "Pendaftaran untuk lomba ini sudah ditutup." };
+  }
+
+  const { data: team, error: errTeam } = await supabase
+    .from("teams")
+    .insert({
+      competition_id: competitionId,
+      leader_id: user.id,
+      name: parsed.data.name,
+      category: parsed.data.category,
+      slot_total: parsed.data.slot_total,
+      link_kontak_tim: parsed.data.link_kontak || null,
+    })
+    .select("id")
+    .single();
+
+  if (errTeam || !team) {
+    // Kode 23505 = unique violation: user sudah jadi ketua di lomba ini.
+    if (errTeam?.code === "23505") return { error: "Kamu sudah menjadi ketua tim di lomba ini." };
+    console.error("[buat-tim] insert team gagal:", errTeam?.code, errTeam?.message);
+    return { error: "Tim belum bisa dibuat. Coba lagi sebentar." };
+  }
+
+  const { error: errMember } = await supabase
+    .from("team_members")
+    .insert({ team_id: team.id, user_id: user.id, role: "ketua" });
+
+  if (errMember) {
+    // Batalkan tim supaya tidak ada tim tanpa ketua.
+    await supabase.from("teams").delete().eq("id", team.id);
+    console.error("[buat-tim] insert ketua gagal:", errMember.code, errMember.message);
+    return { error: "Tim belum bisa dibuat. Coba lagi sebentar." };
+  }
+
+  redirect(`/lomba/${competitionId}`);
+}
