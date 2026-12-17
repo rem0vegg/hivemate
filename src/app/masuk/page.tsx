@@ -6,10 +6,10 @@ import LogoInteraktif from "./logo-interaktif";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import PesanAksi from "@/components/pesan-aksi";
+import { GAYA } from "@/lib/gaya";
 
 const awal: ActionState = { step: "email" };
-
-const TAUTAN = "inline-flex h-11 items-center text-sm text-[#818CE4] underline-offset-4 hover:underline disabled:opacity-60";
 
 export default function MasukPage() {
   // Mengganti kunci memasang ulang form dari awal, jadi "Ganti email" kembali ke langkah email
@@ -50,7 +50,8 @@ function FormMasuk({ emailAwal, onGanti }: { emailAwal: string; onGanti: (email:
   return (
     <div className="mx-auto flex w-full max-w-sm flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-semibold text-[#F5F3FF]">Masuk</h1>
+        <p className="text-xs font-medium uppercase tracking-[0.06em] text-[#B8B5D9]">Hivemate</p>
+        <h1 className="mt-2 text-3xl font-semibold text-[#F5F3FF]">Masuk</h1>
         <p className="mt-2 text-sm text-[#B8B5D9]">
           {langkah === "email"
             ? "Pakai email BINUS kamu. Kami kirim kode 6 digit ke email itu. Akun dibuat otomatis kalau belum ada."
@@ -61,7 +62,7 @@ function FormMasuk({ emailAwal, onGanti }: { emailAwal: string; onGanti: (email:
       {/* Setiap pindah langkah, form masuk ulang: user tahu sistem sudah menerima email. */}
       <div key={langkah} className="animate-masuk">
         {langkah === "email" ? (
-          <form action={aksiEmail} className="flex flex-col gap-4">
+          <form action={aksiEmail} className="flex flex-col gap-4" noValidate>
             <div className="flex flex-col gap-2">
               <Label htmlFor="email">Email BINUS</Label>
               <Input
@@ -78,18 +79,14 @@ function FormMasuk({ emailAwal, onGanti }: { emailAwal: string; onGanti: (email:
                 aria-describedby={stateEmail.error ? "err-email" : undefined}
               />
             </div>
-            {stateEmail.error && (
-              <p id="err-email" role="alert" className="text-sm text-[#FF8FA3]">
-                {stateEmail.error}
-              </p>
-            )}
-            <Button type="submit" disabled={pendingEmail} className="h-11 bg-[#1F2B8F] text-[#F5F3FF] hover:bg-[#172069]">
+            <PesanAksi id="err-email" teks={stateEmail.error} />
+            <Button type="submit" disabled={pendingEmail} className="w-full">
               {pendingEmail ? "Mengirim kode..." : "Kirim kode"}
             </Button>
           </form>
         ) : (
           <div className="flex flex-col gap-4">
-            <form action={aksiKode} className="flex flex-col gap-4">
+            <form action={aksiKode} className="flex flex-col gap-4" noValidate>
               <input type="hidden" name="email" value={email} />
               <div className="flex flex-col gap-2">
                 <Label htmlFor="kode">Kode verifikasi</Label>
@@ -105,35 +102,31 @@ function FormMasuk({ emailAwal, onGanti }: { emailAwal: string; onGanti: (email:
                   aria-describedby={stateKode.error ? "err-kode" : undefined}
                 />
               </div>
-              {stateKode.error && (
-                <p id="err-kode" role="alert" className="text-sm text-[#FF8FA3]">
-                  {stateKode.error}
-                </p>
-              )}
-              <Button type="submit" disabled={pendingKode} className="h-11 bg-[#1F2B8F] text-[#F5F3FF] hover:bg-[#172069]">
+              <PesanAksi id="err-kode" teks={stateKode.error} />
+              <Button type="submit" disabled={pendingKode} className="w-full">
                 {pendingKode ? "Memeriksa..." : "Masuk"}
               </Button>
             </form>
 
             {/* Jalan keluar: kode tidak datang atau email salah ketik. */}
-            <div className="flex flex-col gap-1 border-t border-[#353566] pt-4">
+            <div className="flex flex-col gap-2 border-t border-[#353566] pt-4">
               <p className="text-sm text-[#B8B5D9]">Kode belum datang? Cek folder spam, atau minta kode baru.</p>
               <div className="flex flex-wrap gap-x-5">
                 <form action={aksiUlang}>
                   <input type="hidden" name="email" value={email} />
-                  <button type="submit" disabled={pendingUlang} className={TAUTAN}>
+                  <button type="submit" disabled={pendingUlang} className={GAYA.tautan}>
                     {pendingUlang ? "Mengirim..." : "Kirim ulang kode"}
                   </button>
                 </form>
-                <button type="button" onClick={() => onGanti(email)} className={TAUTAN}>
+                <button type="button" onClick={() => onGanti(email)} className={GAYA.tautan}>
                   Ganti email
                 </button>
               </div>
               {stateUlang !== awal &&
                 (stateUlang.step === "kode" ? (
-                  <p role="status" className="text-sm text-[#4ADE80]">Kode baru dikirim. Pakai kode yang terbaru.</p>
+                  <PesanAksi teks="Kode baru dikirim. Pakai kode yang terbaru." sukses />
                 ) : (
-                  stateUlang.error && <p role="alert" className="text-sm text-[#FF8FA3]">{stateUlang.error}</p>
+                  <PesanAksi teks={stateUlang.error} />
                 ))}
             </div>
           </div>

@@ -7,6 +7,7 @@ import { parseUsulan } from "@/lib/parse-lomba";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import PesanAksi from "@/components/pesan-aksi";
 
 const awal: UsulanState = {};
 
@@ -15,7 +16,7 @@ const WAJIB = ["name", "organizer", "event_date", "register_deadline", "postinga
 const LABEL_WAJIB: Record<(typeof WAJIB)[number], string> = {
   name: "nama lomba",
   organizer: "penyelenggara",
-  event_date: "tanggal acara",
+  event_date: "tanggal lomba",
   register_deadline: "deadline pendaftaran",
   postingan_resmi: "link postingan lomba",
 };
@@ -78,16 +79,16 @@ export default function FormUsulan() {
           value={deskripsi}
           onChange={(e) => setDeskripsi(e.target.value)}
           maxLength={5000}
-          rows={5}
+          rows={4}
           placeholder="Tempel caption atau deskripsi lomba di sini"
-          className="rounded-lg border border-[#353566] bg-[#1C1C3A] px-3 py-2 text-sm text-[#F5F3FF] placeholder:text-[#8A88B5]"
+          className="rounded-lg border border-[#353566] bg-[#1C1C3A] px-3 py-2 text-sm text-[#F5F3FF] placeholder:text-[#8A88B5] focus-visible:border-[#818CE4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#818CE4]/40"
         />
         <div className="flex flex-wrap items-center gap-3">
           <Button
             type="button"
+            variant="outline"
             onClick={isiOtomatis}
             disabled={!deskripsi.trim()}
-            className="h-11 border border-[#5C5C94] bg-transparent px-4 text-[#F5F3FF] hover:bg-[#272750]"
           >
             Isi otomatis dari deskripsi
           </Button>
@@ -97,47 +98,90 @@ export default function FormUsulan() {
 
       <div className="flex flex-col gap-2">
         <Label htmlFor="name">Nama lomba{TANDA_WAJIB}</Label>
-        <Input id="name" name="name" maxLength={80} required defaultValue={v.name ?? ""} aria-invalid={!!err.name} />
-        {err.name && <p role="alert" className="text-sm text-[#FF8FA3]">{err.name}</p>}
+        <Input
+          id="name"
+          name="name"
+          maxLength={80}
+          required
+          defaultValue={v.name ?? ""}
+          aria-invalid={!!err.name}
+          aria-describedby={err.name ? "err-name" : undefined}
+        />
+        {err.name && <p id="err-name" role="alert" className="text-sm text-[#FF8FA3]">{err.name}</p>}
       </div>
 
       <div className="flex flex-col gap-2">
         <Label htmlFor="organizer">Penyelenggara{TANDA_WAJIB}</Label>
-        <Input id="organizer" name="organizer" maxLength={80} required defaultValue={v.organizer ?? ""} aria-invalid={!!err.organizer} />
-        {err.organizer && <p role="alert" className="text-sm text-[#FF8FA3]">{err.organizer}</p>}
+        <Input
+          id="organizer"
+          name="organizer"
+          maxLength={80}
+          required
+          defaultValue={v.organizer ?? ""}
+          aria-invalid={!!err.organizer}
+          aria-describedby={err.organizer ? "err-organizer" : undefined}
+        />
+        {err.organizer && <p id="err-organizer" role="alert" className="text-sm text-[#FF8FA3]">{err.organizer}</p>}
       </div>
 
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="event_date">Tanggal acara{TANDA_WAJIB}</Label>
-        <Input id="event_date" name="event_date" type="date" required defaultValue={v.event_date ?? ""} aria-invalid={!!err.event_date} className="[color-scheme:dark]" />
-        {err.event_date && <p role="alert" className="text-sm text-[#FF8FA3]">{err.event_date}</p>}
-      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="event_date">Tanggal lomba{TANDA_WAJIB}</Label>
+          <Input
+            id="event_date"
+            name="event_date"
+            type="date"
+            required
+            defaultValue={v.event_date ?? ""}
+            aria-invalid={!!err.event_date}
+            aria-describedby={err.event_date ? "err-event_date" : undefined}
+          />
+          {err.event_date && <p id="err-event_date" role="alert" className="text-sm text-[#FF8FA3]">{err.event_date}</p>}
+        </div>
 
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="register_deadline">Deadline pendaftaran{TANDA_WAJIB}</Label>
-        <Input id="register_deadline" name="register_deadline" type="date" required defaultValue={v.register_deadline ?? ""} aria-invalid={!!err.register_deadline} className="[color-scheme:dark]" />
-        {err.register_deadline && <p role="alert" className="text-sm text-[#FF8FA3]">{err.register_deadline}</p>}
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="register_deadline">Deadline pendaftaran{TANDA_WAJIB}</Label>
+          <Input
+            id="register_deadline"
+            name="register_deadline"
+            type="date"
+            required
+            defaultValue={v.register_deadline ?? ""}
+            aria-invalid={!!err.register_deadline}
+            aria-describedby={err.register_deadline ? "err-register_deadline" : undefined}
+          />
+          {err.register_deadline && <p id="err-register_deadline" role="alert" className="text-sm text-[#FF8FA3]">{err.register_deadline}</p>}
+        </div>
       </div>
 
       <div className="flex flex-col gap-2">
         <Label htmlFor="postingan_resmi">Link postingan lomba{TANDA_WAJIB}</Label>
         <p className="text-xs text-[#B8B5D9]">Admin memakai link ini untuk memverifikasi usulan.</p>
-        <Input id="postingan_resmi" name="postingan_resmi" type="url" maxLength={300} placeholder="https://www.instagram.com/p/..." required defaultValue={v.postingan_resmi ?? ""} aria-invalid={!!err.postingan_resmi} />
-        {err.postingan_resmi && <p role="alert" className="text-sm text-[#FF8FA3]">{err.postingan_resmi}</p>}
+        <Input
+          id="postingan_resmi"
+          name="postingan_resmi"
+          type="url"
+          maxLength={300}
+          placeholder="https://www.instagram.com/p/..."
+          required
+          defaultValue={v.postingan_resmi ?? ""}
+          aria-invalid={!!err.postingan_resmi}
+          aria-describedby={err.postingan_resmi ? "err-postingan_resmi" : undefined}
+        />
+        {err.postingan_resmi && <p id="err-postingan_resmi" role="alert" className="text-sm text-[#FF8FA3]">{err.postingan_resmi}</p>}
       </div>
 
       {state.error && !state.fieldErrors && (
-        <p role="alert" className="text-sm text-[#FF8FA3]">
-          {state.error}
-          {state.lombaMirip && (
-            <>
-              {" "}
-              <Link href={`/lomba/${state.lombaMirip.id}`} className="underline underline-offset-4">
-                Lihat {state.lombaMirip.name}
-              </Link>
-            </>
-          )}
-        </p>
+        state.lombaMirip ? (
+          <div role="alert" className="rounded-xl border border-[#FF5C7A]/40 bg-[#FF5C7A]/10 px-4 py-3 text-sm text-[#FF8FA3]">
+            {state.error}{" "}
+            <Link href={`/lomba/${state.lombaMirip.id}`} className="underline underline-offset-4 hover:text-[#F5F3FF]">
+              Lihat {state.lombaMirip.name}
+            </Link>
+          </div>
+        ) : (
+          <PesanAksi teks={state.error} />
+        )
       )}
 
       {kurang.length > 0 && (
@@ -145,7 +189,7 @@ export default function FormUsulan() {
           Belum bisa dikirim. Lengkapi: {kurang.map((n) => LABEL_WAJIB[n]).join(", ")}.
         </p>
       )}
-      <Button type="submit" disabled={pending || kurang.length > 0} className="h-11 bg-[#1F2B8F] text-[#F5F3FF] hover:bg-[#172069] disabled:opacity-50">
+      <Button type="submit" disabled={pending || kurang.length > 0} className="w-full">
         {pending ? "Mengirim..." : "Kirim usulan"}
       </Button>
     </form>

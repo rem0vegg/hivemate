@@ -25,7 +25,7 @@ export default async function SegmenAktivitas({ aktif }: { aktif: Segmen }) {
     .is("read_at", null);
 
   return (
-    <nav aria-label="Segmen aktivitas" className="flex gap-2 border-b border-[#353566]">
+    <nav aria-label="Segmen aktivitas" className="flex flex-wrap gap-2 border-b border-[#353566]">
       {(Object.keys(TUJUAN) as Segmen[]).map((t) => {
         const on = t === aktif;
         return (
@@ -33,11 +33,18 @@ export default async function SegmenAktivitas({ aktif }: { aktif: Segmen }) {
             key={t}
             href={TUJUAN[t]}
             aria-current={on ? "page" : undefined}
-            className={`inline-flex h-11 items-center gap-2 border-b-2 px-3 text-sm font-medium ${on ? "border-[#818CE4] text-[#F5F3FF]" : "border-transparent text-[#B8B5D9] hover:text-[#F5F3FF]"}`}
+            className={`inline-flex h-11 items-center gap-2 border-b-2 px-3.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#818CE4]/80 ${
+              on
+                ? "border-[#818CE4] text-[#F5F3FF]"
+                : "border-transparent text-[#B8B5D9] hover:text-[#F5F3FF]"
+            }`}
           >
-            {TEKS[t]}
+            <span>{TEKS[t]}</span>
             {t === "notifikasi" && count ? (
-              <span className="rounded-full bg-[#1F2B8F] px-2 py-0.5 text-xs" aria-label={`${count} belum dibaca`}>
+              <span
+                className="rounded-full bg-[#1F2B8F] px-2 py-0.5 text-xs tabular-nums text-[#F5F3FF]"
+                aria-label={`${count} belum dibaca`}
+              >
                 {count}
               </span>
             ) : null}

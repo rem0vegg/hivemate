@@ -1,16 +1,17 @@
-import Link from "next/link";
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
+import { ExternalLink } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { formatTanggal, linkResmiAman } from "@/lib/lomba";
 import { setujuiUsulan, tolakUsulan } from "./actions";
+import NavAdmin from "@/components/nav-admin";
 import KonfirmasiAksi from "@/components/konfirmasi-aksi";
 import PesanAksi from "@/components/pesan-aksi";
 import TombolAksi from "@/components/tombol-aksi";
+import KerangkaHalaman from "@/components/kerangka-halaman";
+import TeksBerhitung from "@/components/teks-berhitung";
 import { GAYA } from "@/lib/gaya";
-import { linkResmiAman } from "@/lib/lomba";
-
-const tanggal = (d: string) => new Date(d).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 const PESAN: Record<string, string> = {
   disetujui: "Usulan disetujui dan sudah tayang di katalog.",
@@ -23,7 +24,7 @@ const SUKSES = new Set(["disetujui", "ditolak"]);
 
 export default function AdminUsulanPage({ searchParams }: { searchParams: Promise<{ pesan?: string }> }) {
   return (
-    <Suspense fallback={<p className="mx-auto mt-6 max-w-3xl p-6 text-sm text-[#B8B5D9]">Memuat usulan...</p>}>
+    <Suspense fallback={<KerangkaHalaman lebar="max-w-3xl" kartu={3} kolom={1} label="Memuat usulan..." />}>
       <Isi searchParams={searchParams} />
     </Suspense>
   );
@@ -58,63 +59,77 @@ async function Isi({ searchParams }: { searchParams: Promise<{ pesan?: string }>
   const daftar = (data ?? []) as Usulan[];
 
   return (
-    <main className="mx-auto flex max-w-3xl flex-col gap-6 p-6">
-      <Link href="/lomba" className="inline-flex h-11 items-center text-sm text-[#818CE4] underline-offset-4 hover:underline">
-        Kembali ke katalog
-      </Link>
+    <>
+      <NavAdmin aktif="usulan" />
+      <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
+        <div>
+          <p className="text-xs font-medium uppercase tracking-[0.06em] text-[#B8B5D9]">Admin</p>
+          <h1 className="mt-2 text-3xl font-semibold">Usulan lomba menunggu</h1>
+          <p className="mt-2 text-sm text-[#B8B5D9]">{daftar.length} usulan belum ditinjau.</p>
+        </div>
 
-      <div>
-        <p className="text-xs uppercase tracking-[0.06em] text-[#818CE4]">Admin</p>
-        <h1 className="mt-2 text-3xl font-semibold">Usulan lomba menunggu</h1>
-        <p className="mt-2 text-sm text-[#B8B5D9]">{daftar.length} usulan belum ditinjau.</p>
-      </div>
+        <PesanAksi teks={pesan ? PESAN[pesan] : null} sukses={!!pesan && SUKSES.has(pesan)} />
 
-      <PesanAksi teks={pesan ? PESAN[pesan] : null} sukses={!!pesan && SUKSES.has(pesan)} />
+        {daftar.length === 0 ? (
+          <p className="rounded-2xl border border-[#353566] bg-[#14142B] p-6 text-sm text-[#B8B5D9]">
+            Tidak ada usulan yang menunggu.
+          </p>
+        ) : (
+          <ul className="flex flex-col gap-4">
+            {daftar.map((u) => (
+              <li key={u.id} className="rounded-2xl border border-[#353566] bg-[#14142B] p-5">
+                <p className="text-xs text-[#B8B5D9]">{u.organizer}</p>
+                <h2 className="mt-1 text-lg font-semibold">{u.name}</h2>
+                <p className="mt-2 text-sm text-[#B8B5D9]">
+                  Lomba {formatTanggal(u.event_date)} · Deadline daftar {formatTanggal(u.register_deadline)} · Prize pool: {u.prize_pool ?? "Belum diumumkan"}
+                </p>
+                {linkResmiAman(u.postingan_resmi) ? (
+                  <a
+                    href={linkResmiAman(u.postingan_resmi)!}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`mt-2 ${GAYA.tautan}`}
+                  >
+                    <span>Buka postingan lomba untuk memverifikasi</span>
+                    <ExternalLink aria-hidden="true" className="size-3.5" />
+                  </a>
+                ) : (
+                  <p className="mt-2 text-xs text-[#B8B5D9]">Usulan ini dikirim tanpa link postingan.</p>
+                )}
 
-      {daftar.length === 0 ? (
-        <p className="text-sm text-[#B8B5D9]">Tidak ada usulan yang menunggu.</p>
-      ) : (
-        <ul className="flex flex-col gap-4">
-          {daftar.map((u) => (
-            <li key={u.id} className="rounded-2xl border border-[#353566] bg-[#14142B] p-5">
-              <p className="text-xs text-[#B8B5D9]">{u.organizer}</p>
-              <h2 className="mt-1 font-semibold">{u.name}</h2>
-              <p className="mt-2 text-sm text-[#B8B5D9]">
-                Lomba {tanggal(u.event_date)} · Deadline daftar {tanggal(u.register_deadline)} · Prize pool: {u.prize_pool ?? "Belum diumumkan"}
-              </p>
-              {linkResmiAman(u.postingan_resmi) ? (
-                <a href={linkResmiAman(u.postingan_resmi)!} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex h-11 items-center text-sm text-[#818CE4] underline-offset-4 hover:underline">
-                  Buka postingan lomba untuk memverifikasi
-                </a>
-              ) : (
-                <p className="mt-2 text-xs text-[#B8B5D9]">Usulan ini dikirim tanpa link postingan.</p>
-              )}
-
-              <div className="mt-4 flex flex-wrap items-start gap-3 border-t border-[#353566] pt-4">
-                <form action={setujuiUsulan}>
-                  <input type="hidden" name="id" value={u.id} />
-                  <TombolAksi className={GAYA.primer} teksPending="Menyetujui...">Setujui dan tayangkan</TombolAksi>
-                </form>
-                <KonfirmasiAksi label="Tolak usulan" bahaya>
-                  <form action={tolakUsulan} className="flex flex-col gap-2">
+                <div className="mt-4 flex flex-wrap items-start gap-3 border-t border-[#353566] pt-4">
+                  <form action={setujuiUsulan}>
                     <input type="hidden" name="id" value={u.id} />
-                    <label htmlFor={`alasan-${u.id}`} className="text-sm font-medium">Alasan penolakan (pengusul bisa membacanya)</label>
-                    <textarea
-                      id={`alasan-${u.id}`}
-                      name="alasan"
-                      required
-                      minLength={5}
-                      rows={2}
-                      className="rounded-lg border border-[#353566] bg-[#1C1C3A] p-3 text-sm text-[#F5F3FF]"
-                    />
-                    <TombolAksi className={`self-start ${GAYA.bahaya}`} teksPending="Menolak...">Ya, tolak usulan</TombolAksi>
+                    <TombolAksi className={GAYA.primer} teksPending="Menyetujui...">
+                      Setujui dan tayangkan
+                    </TombolAksi>
                   </form>
-                </KonfirmasiAksi>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-    </main>
+                  <KonfirmasiAksi label="Tolak usulan" bahaya>
+                    <form action={tolakUsulan} className="flex flex-col gap-3">
+                      <input type="hidden" name="id" value={u.id} />
+                      <label htmlFor={`alasan-${u.id}`} className="text-sm font-medium">
+                        Alasan penolakan (minimal 5 karakter, terlihat oleh pengusul)
+                      </label>
+                      <TeksBerhitung
+                        id={`alasan-${u.id}`}
+                        name="alasan"
+                        minLength={5}
+                        maxLength={300}
+                        rows={2}
+                        required
+                        placeholder="Jelaskan alasan penolakan..."
+                      />
+                      <TombolAksi className={`self-start ${GAYA.bahaya}`} teksPending="Menolak...">
+                        Ya, tolak usulan
+                      </TombolAksi>
+                    </form>
+                  </KonfirmasiAksi>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </main>
+    </>
   );
 }

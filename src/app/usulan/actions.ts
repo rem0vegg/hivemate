@@ -97,6 +97,9 @@ export async function ajukanUsulan(_prev: UsulanState, formData: FormData): Prom
 export async function batalkanUsulan(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/masuk");
+
   // Hanya usulan milik sendiri yang masih menunggu yang berubah (RLS dan filter status).
   const { error, count } = await supabase
     .from("competition_proposals")

@@ -14,6 +14,28 @@ function hariIniWib(): string {
   return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
 }
 
+// Format tanggal kalender (YYYY-MM-DD) secara konsisten di UTC agar tidak bergeser satu hari.
+export function formatTanggal(iso: string, opts?: { tahun?: boolean }): string {
+  const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
+  const dt = new Date(Date.UTC(y, (m || 1) - 1, d || 1));
+  return dt.toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "short",
+    ...(opts?.tahun === false ? {} : { year: "numeric" }),
+    timeZone: "UTC",
+  });
+}
+
+// Format timestamp penuh (created_at) ke tanggal WIB dengan tahun agar konteks waktu selalu jelas.
+export function formatTanggalWaktu(iso: string): string {
+  return new Date(iso).toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Jakarta",
+  });
+}
+
 export function keadaanLomba(l: LombaTanggal, hariIni: string = hariIniWib()): KeadaanLomba {
   if (l.status === "selesai" || hariIni > l.event_date) return "selesai";
   if (l.status === "ditutup" || hariIni > l.register_deadline) return "pendaftaran-ditutup";
@@ -34,7 +56,7 @@ export function linkResmiAman(url: string | null | undefined): string | null {
 export function labelKeadaan(k: KeadaanLomba, l: LombaTanggal, hariIni: string = hariIniWib()): string {
   if (k === "selesai") return "Lomba sudah selesai";
   if (k === "pendaftaran-ditutup") {
-    return `Pendaftaran ditutup ${new Date(l.register_deadline).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })}`;
+    return `Pendaftaran ditutup ${formatTanggal(l.register_deadline)}`;
   }
   const sisa = sisaHari(l.register_deadline, hariIni);
   if (sisa <= 0) return "Pendaftaran dibuka · Tutup hari ini";

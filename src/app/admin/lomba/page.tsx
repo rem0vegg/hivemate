@@ -3,11 +3,22 @@ import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { keadaanLomba, labelKeadaan } from "@/lib/lomba";
+import { formatTanggal, keadaanLomba, labelKeadaan, type KeadaanLomba } from "@/lib/lomba";
+import NavAdmin from "@/components/nav-admin";
+import LencanaStatus, { type JenisStatus } from "@/components/lencana-status";
+import KerangkaHalaman from "@/components/kerangka-halaman";
+import PesanAksi from "@/components/pesan-aksi";
+import { GAYA } from "@/lib/gaya";
+
+const JENIS_KEADAAN: Record<KeadaanLomba, JenisStatus> = {
+  tayang: "sukses",
+  "pendaftaran-ditutup": "peringatan",
+  selesai: "netral",
+};
 
 export default function AdminLombaPage() {
   return (
-    <Suspense fallback={<p className="mx-auto mt-6 max-w-3xl p-6 text-sm text-[#B8B5D9]">Memuat lomba...</p>}>
+    <Suspense fallback={<KerangkaHalaman lebar="max-w-3xl" kartu={4} kolom={1} label="Memuat daftar lomba..." />}>
       <Isi />
     </Suspense>
   );
@@ -28,38 +39,72 @@ async function Isi() {
     .select("id, name, organizer, event_date, register_deadline, prize_pool, status")
     .order("event_date", { ascending: false });
   const daftar = (data ?? []) as {
-    id: string; name: string; organizer: string; event_date: string; register_deadline: string; prize_pool: string | null; status: string;
+    id: string;
+    name: string;
+    organizer: string;
+    event_date: string;
+    register_deadline: string;
+    prize_pool: string | null;
+    status: string;
   }[];
 
   return (
-    <main className="mx-auto flex max-w-3xl flex-col gap-6 p-6">
-      <div className="flex flex-wrap gap-3 text-sm">
-        <Link href="/admin/dashboard" className="inline-flex h-11 items-center text-[#818CE4] underline-offset-4 hover:underline">Dashboard</Link>
-        <Link href="/admin/lomba/tambah" className="inline-flex h-11 items-center text-[#818CE4] underline-offset-4 hover:underline">Tambah lomba</Link>
-      </div>
+    <>
+      <NavAdmin aktif="lomba" />
+      <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-xs font-medium uppercase tracking-[0.06em] text-[#B8B5D9]">Admin</p>
+            <h1 className="mt-2 text-3xl font-semibold">Lomba</h1>
+            <p className="mt-2 text-sm text-[#B8B5D9]">Semua lomba, termasuk yang sudah selesai.</p>
+          </div>
+          <Link href="/admin/lomba/tambah" className={GAYA.primer}>
+            Tambah lomba
+          </Link>
+        </div>
 
-      <div>
-        <p className="text-xs uppercase tracking-[0.06em] text-[#818CE4]">Admin</p>
-        <h1 className="mt-2 text-3xl font-semibold">Lomba</h1>
-        <p className="mt-2 text-sm text-[#B8B5D9]">Semua lomba, termasuk yang sudah selesai.</p>
-      </div>
+        {error && <PesanAksi teks="Lomba belum bisa dimuat. Coba muat ulang halaman." />}
 
-      {error && <p role="alert" className="text-sm text-[#FF8FA3]">Lomba belum bisa dimuat. Coba muat ulang halaman.</p>}
-
-      <ul className="flex flex-col gap-3">
-        {daftar.map((l) => (
-          <li key={l.id} className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#353566] bg-[#14142B] p-5">
-            <div>
-              <p className="text-xs text-[#B8B5D9]">{l.organizer}</p>
-              <p className="font-semibold">{l.name}</p>
-              <p className="mt-1 text-xs text-[#818CE4]">{labelKeadaan(keadaanLomba(l), l)}</p>
-            </div>
-            <Link href={`/admin/lomba/${l.id}`} className="inline-flex h-11 items-center rounded-lg border border-[#5C5C94] px-5 text-sm font-medium text-[#F5F3FF] hover:bg-[#272750]">
-              Ubah
+        {!error && daftar.length === 0 ? (
+          <div className="flex flex-col items-start gap-3 rounded-2xl border border-[#353566] bg-[#14142B] p-6">
+            <p className="text-sm text-[#B8B5D9]">Belum ada lomba di katalog.</p>
+            <Link href="/admin/lomba/tambah" className={GAYA.primer}>
+              Tambah lomba pertama
             </Link>
-          </li>
-        ))}
-      </ul>
-    </main>
+          </div>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {daftar.map((l) => {
+              const keadaan = keadaanLomba(l);
+              return (
+                <li
+                  key={l.id}
+                  className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#353566] bg-[#14142B] p-5"
+                >
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-xs text-[#B8B5D9]">{l.organizer}</p>
+                      <LencanaStatus jenis={JENIS_KEADAAN[keadaan]}>{labelKeadaan(keadaan, l)}</LencanaStatus>
+                    </div>
+                    <p className="text-lg font-semibold">{l.name}</p>
+                    <p className="text-xs text-[#B8B5D9]">
+                      Lomba {formatTanggal(l.event_date)} · Deadline {formatTanggal(l.register_deadline)}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Link href={`/lomba/${l.id}`} className={GAYA.sekunder}>
+                      Lihat
+                    </Link>
+                    <Link href={`/admin/lomba/${l.id}`} className={GAYA.sekunder}>
+                      Ubah
+                    </Link>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </main>
+    </>
   );
 }

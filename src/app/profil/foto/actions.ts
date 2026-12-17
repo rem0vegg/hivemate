@@ -54,3 +54,25 @@ export async function unggahFotoProfil(_prev: FotoState, formData: FormData): Pr
   revalidatePath("/profil");
   return { ok: true };
 }
+
+export async function hapusFotoProfil() {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/masuk");
+
+  const jalur = jalurFotoProfil(user.id);
+  const { error: errHapus } = await supabase.storage.from(BUCKET_FOTO).remove([jalur]);
+  if (errHapus) {
+    console.error("[foto] hapus storage gagal:", errHapus.message);
+    redirect("/profil?foto=gagal-hapus");
+  }
+
+  const { error } = await supabase.from("profiles").update({ foto_path: null }).eq("id", user.id);
+  if (error) {
+    console.error("[foto] hapus path gagal:", error.code, error.message);
+    redirect("/profil?foto=gagal-hapus");
+  }
+
+  revalidatePath("/profil");
+  redirect("/profil?foto=dihapus");
+}

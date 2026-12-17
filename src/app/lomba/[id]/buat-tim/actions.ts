@@ -39,21 +39,21 @@ export type BuatTimState = {
 };
 
 export async function buatTim(competitionId: string, _prev: BuatTimState, formData: FormData): Promise<BuatTimState> {
+  const nilai = {
+    name: String(formData.get("name") ?? ""),
+    categories: ambilKategori(formData),
+    cari: String(formData.get("cari") ?? ""),
+    link_kontak: String(formData.get("link_kontak") ?? ""),
+  };
   const parsed = schema.safeParse({
     name: formData.get("name"),
-    categories: ambilKategori(formData),
+    categories: nilai.categories,
     cari: formData.get("cari"),
     link_kontak: formData.get("link_kontak") ?? "",
   });
   if (!parsed.success) {
     const fieldErrors: Record<string, string> = {};
     for (const issue of parsed.error.issues) fieldErrors[String(issue.path[0])] ??= issue.message;
-    const nilai = {
-      name: String(formData.get("name") ?? ""),
-      categories: ambilKategori(formData),
-      cari: String(formData.get("cari") ?? ""),
-      link_kontak: String(formData.get("link_kontak") ?? ""),
-    };
     return { error: "Periksa lagi isian kamu.", fieldErrors, nilai };
   }
 
@@ -68,7 +68,7 @@ export async function buatTim(competitionId: string, _prev: BuatTimState, formDa
     .eq("id", competitionId)
     .maybeSingle();
   if (!lomba || keadaanLomba(lomba) !== "tayang") {
-    return { error: "Pendaftaran untuk lomba ini sudah ditutup." };
+    return { error: "Pendaftaran untuk lomba ini sudah ditutup.", nilai };
   }
 
   const { data: team, error: errTeam } = await supabase
@@ -86,9 +86,9 @@ export async function buatTim(competitionId: string, _prev: BuatTimState, formDa
 
   if (errTeam || !team) {
     // Kode 23505 = unique violation: user sudah jadi ketua di lomba ini.
-    if (errTeam?.code === "23505") return { error: "Kamu sudah menjadi ketua tim di lomba ini." };
+    if (errTeam?.code === "23505") return { error: "Kamu sudah menjadi ketua tim di lomba ini.", nilai };
     console.error("[buat-tim] insert team gagal:", errTeam?.code, errTeam?.message);
-    return { error: "Tim belum bisa dibuat. Coba lagi sebentar." };
+    return { error: "Tim belum bisa dibuat. Coba lagi sebentar.", nilai };
   }
 
   const { error: errMember } = await supabase
@@ -99,8 +99,8 @@ export async function buatTim(competitionId: string, _prev: BuatTimState, formDa
     // Batalkan tim supaya tidak ada tim tanpa ketua.
     await supabase.from("teams").delete().eq("id", team.id);
     console.error("[buat-tim] insert ketua gagal:", errMember.code, errMember.message);
-    return { error: "Tim belum bisa dibuat. Coba lagi sebentar." };
+    return { error: "Tim belum bisa dibuat. Coba lagi sebentar.", nilai };
   }
 
-  redirect(`/lomba/${competitionId}`);
+  redirect(`/lomba/${competitionId}?pesan=tim-dibuat`);
 }

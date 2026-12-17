@@ -29,6 +29,14 @@
   --color-destructive: var(--destructive);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
+  --color-accent-link: var(--accent-link);
+  --color-primary-hover: var(--primary-hover);
+  --color-chip-active: var(--chip-active);
+  --color-danger-border: var(--danger-border);
+  --color-danger-hover: var(--danger-hover);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-placeholder: var(--placeholder);
   --color-muted-foreground: var(--muted-foreground);
   --color-muted: var(--muted);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -50,6 +58,7 @@
 
 :root {
   /* Desain gelap Hivemate (STATES_LOMBA.md, 6e). Semua halaman memakai satu tema gelap. */
+  color-scheme: dark;
   --background: #0B0B1A;
   --foreground: #F5F3FF;
   --card: #14142B;
@@ -58,13 +67,21 @@
   --popover-foreground: #F5F3FF;
   --primary: #1F2B8F;
   --primary-foreground: #F5F3FF;
+  --primary-hover: #172069;
   --secondary: #1C1C3A;
   --secondary-foreground: #F5F3FF;
   --muted: #272750;
   --muted-foreground: #B8B5D9;
   --accent: #272750;
   --accent-foreground: #F5F3FF;
+  --accent-link: #818CE4;
+  --chip-active: #1B267E;
   --destructive: #FF8FA3;
+  --danger-border: #FF5C7A;
+  --danger-hover: #3A1020;
+  --success: #4ADE80;
+  --warning: #FBBF24;
+  --placeholder: #8A88B5;
   --border: #353566;
   --input: #353566;
   --ring: #5C5C94;
@@ -74,48 +91,6 @@
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
   --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
-}
-
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
 }
 
 @layer base {
@@ -156,14 +131,14 @@
   }
 }
 
-/* Pengaman: user yang minta gerak dikurangi tidak melihat animasi CSS apa pun. */
+/* Pengaman: hilangkan animasi masuk/transisi spasial bagi user yang memilih gerak dikurangi, tanpa mematikan transisi warna/fokus. */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+  .animate-masuk,
+  .animate-muncul {
+    animation: none !important;
+    transform: none !important;
+  }
+  html {
     scroll-behavior: auto !important;
   }
 }

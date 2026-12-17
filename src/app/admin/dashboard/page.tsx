@@ -1,8 +1,9 @@
-import Link from "next/link";
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import NavAdmin from "@/components/nav-admin";
+import KerangkaHalaman from "@/components/kerangka-halaman";
 
 // Dashboard admin (STATES_LOMBA.md, bagian 6h): grafik usulan per minggu dan ringkasan status usulan.
 const JUMLAH_MINGGU = 8;
@@ -17,7 +18,7 @@ const LABEL_STATUS: Record<string, string> = {
 
 export default function AdminDashboardPage() {
   return (
-    <Suspense fallback={<p className="mx-auto mt-6 max-w-3xl p-6 text-sm text-[#B8B5D9]">Memuat dashboard...</p>}>
+    <Suspense fallback={<KerangkaHalaman lebar="max-w-3xl" kartu={3} kolom={1} label="Memuat dashboard..." />}>
       <Isi />
     </Suspense>
   );
@@ -48,9 +49,14 @@ async function Isi() {
   const { data: admin } = await supabase.rpc("apakah_admin");
   if (!admin) notFound();
 
-  const { data } = await supabase
-    .from("competition_proposals")
-    .select("status, created_at");
+  const [{ data }, { data: lamaranData }] = await Promise.all([
+    supabase.from("competition_proposals").select("status, created_at"),
+    supabase
+      .from("team_applications")
+      .select("status, competition:competitions!competition_id(id, name)")
+      .in("status", ["menunggu", "diterima"]),
+  ]);
+
   const usulan = (data ?? []) as { status: string; created_at: string }[];
 
   // Senin minggu ini (WIB), lalu mundur sampai JUMLAH_MINGGU minggu.
@@ -70,10 +76,6 @@ async function Isi() {
   const maks = Math.max(1, ...minggu.map((m) => m.jumlah));
 
   // Lamaran per lomba (lamaran aktif: menunggu dan diterima). Butuh migrasi 0014 supaya admin bisa membaca.
-  const { data: lamaranData } = await supabase
-    .from("team_applications")
-    .select("status, competition:competitions!competition_id(id, name)")
-    .in("status", ["menunggu", "diterima"]);
   const perLomba = new Map<string, { id: string; nama: string; menunggu: number; diterima: number }>();
   for (const l of (lamaranData ?? []) as unknown as { status: string; competition: { id: string; name: string } | null }[]) {
     if (!l.competition) continue;
@@ -82,76 +84,76 @@ async function Isi() {
     if (l.status === "diterima") item.diterima += 1;
     perLomba.set(l.competition.id, item);
   }
-  const daftarLomba = [...perLomba.values()].sort((a, b) => (b.menunggu + b.diterima) - (a.menunggu + a.diterima) || a.nama.localeCompare(b.nama, "id")).slice(0, 10);
+  const daftarLomba = [...perLomba.values()]
+    .sort((a, b) => b.menunggu + b.diterima - (a.menunggu + a.diterima) || a.nama.localeCompare(b.nama, "id"))
+    .slice(0, 10);
 
   return (
-    <main className="mx-auto flex max-w-3xl flex-col gap-8 p-6">
-      <div className="flex flex-wrap gap-3 text-sm">
-        <Link href="/admin/usulan" className="inline-flex h-11 items-center text-[#818CE4] underline-offset-4 hover:underline">Usulan lomba</Link>
-        <Link href="/admin/laporan" className="inline-flex h-11 items-center text-[#818CE4] underline-offset-4 hover:underline">Laporan</Link>
-        <Link href="/admin/lomba" className="inline-flex h-11 items-center text-[#818CE4] underline-offset-4 hover:underline">Lomba</Link>
-        <Link href="/admin/lomba/tambah" className="inline-flex h-11 items-center text-[#818CE4] underline-offset-4 hover:underline">Tambah lomba</Link>
-      </div>
+    <>
+      <NavAdmin aktif="dashboard" />
+      <main className="mx-auto flex w-full max-w-3xl flex-col gap-8 p-6">
+        <div>
+          <p className="text-xs font-medium uppercase tracking-[0.06em] text-[#B8B5D9]">Admin</p>
+          <h1 className="mt-2 text-3xl font-semibold">Dashboard</h1>
+        </div>
 
-      <div>
-        <p className="text-xs uppercase tracking-[0.06em] text-[#818CE4]">Admin</p>
-        <h1 className="mt-2 text-3xl font-semibold">Dashboard</h1>
-      </div>
+        <section aria-labelledby="usulan-minggu">
+          <h2 id="usulan-minggu" className="text-xl font-semibold">Usulan per minggu</h2>
+          <p className="mt-1 text-sm text-[#B8B5D9]">{JUMLAH_MINGGU} minggu terakhir, dihitung dari Senin (WIB).</p>
+          <ul className="mt-4 flex flex-col gap-2">
+            {minggu.map((m) => (
+              <li key={m.senin} className="grid grid-cols-[7rem_1fr_2.5rem] items-center gap-3 text-sm">
+                <span className="text-[#B8B5D9]">Minggu {labelMinggu(m.senin)}</span>
+                <div className="h-4 rounded bg-[#1C1C3A]" aria-hidden="true">
+                  <div className="h-4 rounded bg-[#818CE4]" style={{ width: `${(m.jumlah / maks) * 100}%` }} />
+                </div>
+                <span className="text-right tabular-nums text-[#F5F3FF]">{m.jumlah}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
 
-      <section aria-labelledby="usulan-minggu">
-        <h2 id="usulan-minggu" className="text-xl font-semibold">Usulan per minggu</h2>
-        <p className="mt-1 text-sm text-[#B8B5D9]">{JUMLAH_MINGGU} minggu terakhir, dihitung dari Senin (WIB).</p>
-        <ul className="mt-4 flex flex-col gap-2">
-          {minggu.map((m) => (
-            <li key={m.senin} className="grid grid-cols-[7rem_1fr_2.5rem] items-center gap-3 text-sm">
-              <span className="text-[#B8B5D9]">Minggu {labelMinggu(m.senin)}</span>
-              <div className="h-4 rounded bg-[#1C1C3A]" aria-hidden="true">
-                <div className="h-4 rounded bg-[#818CE4]" style={{ width: `${(m.jumlah / maks) * 100}%` }} />
+        <section aria-labelledby="usulan-status">
+          <h2 id="usulan-status" className="text-xl font-semibold">Usulan per status</h2>
+          <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
+            {Object.keys(LABEL_STATUS).map((s) => (
+              <div key={s} className="rounded-2xl border border-[#353566] bg-[#14142B] p-4">
+                <dt className="text-xs text-[#B8B5D9]">{LABEL_STATUS[s]}</dt>
+                <dd className="mt-1 text-2xl font-semibold tabular-nums">{perStatus[s] ?? 0}</dd>
               </div>
-              <span className="text-right text-[#F5F3FF]">{m.jumlah}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
+            ))}
+          </dl>
+        </section>
 
-      <section aria-labelledby="usulan-status">
-        <h2 id="usulan-status" className="text-xl font-semibold">Usulan per status</h2>
-        <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
-          {Object.keys(LABEL_STATUS).map((s) => (
-            <div key={s} className="rounded-2xl border border-[#353566] bg-[#14142B] p-4">
-              <dt className="text-xs text-[#B8B5D9]">{LABEL_STATUS[s]}</dt>
-              <dd className="mt-1 text-2xl font-semibold">{perStatus[s] ?? 0}</dd>
+        <section aria-labelledby="lamaran-lomba">
+          <h2 id="lamaran-lomba" className="text-xl font-semibold">Lamaran per lomba</h2>
+          <p className="mt-1 text-sm text-[#B8B5D9]">10 lomba dengan lamaran aktif terbanyak.</p>
+          {daftarLomba.length === 0 ? (
+            <p className="mt-4 text-sm text-[#B8B5D9]">Belum ada lamaran aktif.</p>
+          ) : (
+            <div className="mt-4 overflow-x-auto rounded-2xl border border-[#353566] bg-[#14142B] px-5 py-2">
+              <table className="w-full text-sm">
+                <thead className="text-left text-[#B8B5D9]">
+                  <tr>
+                    <th scope="col" className="py-3 font-medium">Lomba</th>
+                    <th scope="col" className="py-3 text-right font-medium">Menunggu</th>
+                    <th scope="col" className="py-3 text-right font-medium">Diterima</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {daftarLomba.map((l) => (
+                    <tr key={l.id} className="border-t border-[#353566]">
+                      <td className="py-3">{l.nama}</td>
+                      <td className="py-3 text-right tabular-nums">{l.menunggu}</td>
+                      <td className="py-3 text-right tabular-nums">{l.diterima}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          ))}
-        </dl>
-      </section>
-
-      <section aria-labelledby="lamaran-lomba">
-        <h2 id="lamaran-lomba" className="text-xl font-semibold">Lamaran per lomba</h2>
-        <p className="mt-1 text-sm text-[#B8B5D9]">10 lomba dengan lamaran aktif terbanyak.</p>
-        {daftarLomba.length === 0 ? (
-          <p className="mt-4 text-sm text-[#B8B5D9]">Belum ada lamaran aktif.</p>
-        ) : (
-          <table className="mt-4 w-full text-sm">
-            <thead className="text-left text-[#B8B5D9]">
-              <tr>
-                <th scope="col" className="py-2 font-medium">Lomba</th>
-                <th scope="col" className="py-2 text-right font-medium">Menunggu</th>
-                <th scope="col" className="py-2 text-right font-medium">Diterima</th>
-              </tr>
-            </thead>
-            <tbody>
-              {daftarLomba.map((l) => (
-                <tr key={l.id} className="border-t border-[#353566]">
-                  <td className="py-2">{l.nama}</td>
-                  <td className="py-2 text-right">{l.menunggu}</td>
-                  <td className="py-2 text-right">{l.diterima}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
-    </main>
+          )}
+        </section>
+      </main>
+    </>
   );
 }

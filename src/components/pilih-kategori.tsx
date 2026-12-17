@@ -1,25 +1,27 @@
 import { CATEGORIES } from "@/lib/constants";
 import { MAKS_KATEGORI_TIM } from "@/lib/kategori";
 
-// Pilihan kategori tim (1 sampai 5) sebagai chip checkbox. Dipakai di form buat tim dan ubah tim.
+// Pilihan kategori sebagai chip checkbox. Dipakai di form buat tim, ubah tim, dan profil.
 // Teks terpilih memakai warna terang (11,8:1) di atas biru tua, bukan #818CE4 (4,2:1).
 export default function PilihKategori({
   terpilih,
   galat,
   idGalat,
+  label,
 }: {
   terpilih: string[];
   galat?: string;
   idGalat: string;
+  label?: string;
 }) {
   return (
     <fieldset className="flex flex-col gap-2" aria-describedby={galat ? idGalat : undefined}>
-      <legend className="text-sm font-medium">Kategori (pilih 1 sampai {MAKS_KATEGORI_TIM})</legend>
+      <legend className="text-sm font-medium">{label ?? `Kategori (pilih 1 sampai ${MAKS_KATEGORI_TIM})`}</legend>
       <div className="flex flex-wrap gap-2">
         {CATEGORIES.map((c) => (
           <label
             key={c}
-            className="flex min-h-11 cursor-pointer items-center rounded-lg border border-[#353566] px-4 text-sm has-[:checked]:border-[#818CE4] has-[:checked]:bg-[#1B267E] has-[:checked]:text-[#F5F3FF] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[#818CE4]"
+            className="flex min-h-11 cursor-pointer items-center rounded-lg border border-[#353566] bg-[#1C1C3A]/50 px-4 text-sm transition-colors hover:border-[#5C5C94] has-[:checked]:border-[#818CE4] has-[:checked]:bg-[#1B267E] has-[:checked]:text-[#F5F3FF] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#818CE4]/80"
           >
             <input
               type="checkbox"
