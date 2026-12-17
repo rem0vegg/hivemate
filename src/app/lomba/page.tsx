@@ -122,8 +122,9 @@ async function Katalog({
     jumlahTim.set(t.competition_id, (jumlahTim.get(t.competition_id) ?? 0) + 1);
   }
 
+  // Katalog default hanya lomba yang masih aktif. Lomba selesai ada di filter "Selesai" dan di arsip.
   let lomba = status === "semua"
-    ? semua
+    ? semua.filter((l) => keadaanLomba(l) !== "selesai")
     : semua.filter((l) => keadaanLomba(l) === KEADAAN_DARI_FILTER[status]);
 
   if (qKecil) {
@@ -214,7 +215,7 @@ async function Katalog({
         <div className="flex flex-col gap-1">
           <label htmlFor="filter-status" className="text-sm font-medium">Status</label>
           <select id="filter-status" name="status" defaultValue={status} className="h-11 rounded-lg border border-[#353566] bg-[#1C1C3A] px-3 text-sm text-[#F5F3FF]">
-            <option value="semua">Semua</option>
+            <option value="semua">Aktif</option>
             <option value="tayang">Tayang</option>
             <option value="ditutup">Ditutup</option>
             <option value="selesai">Selesai</option>
