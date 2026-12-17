@@ -46,8 +46,9 @@ async function Isi({ searchParams }: { searchParams: Promise<{ tersimpan?: strin
         {tersimpan && <p role="status" className="mt-3 text-sm text-[#4ADE80]">Perubahan tersimpan.</p>}
       </div>
 
-      {/* Email dari akun BINUS: hanya tampilan. Dibuat redup supaya jelas tidak bisa diubah. */}
-      <div className="flex flex-col gap-1 rounded-lg border border-dashed border-[#353566] px-4 py-3 opacity-60">
+      {/* Email dari akun BINUS: hanya tampilan, tidak bisa diubah. Labelnya menyebut siapa yang bisa melihatnya. */}
+      <div className="flex flex-col gap-1 rounded-lg border border-dashed border-[#5C5C94] px-4 py-3">
+        <p className="text-xs text-[#B8B5D9]">Email BINUS · tidak bisa diubah · terlihat oleh pengguna lain yang sudah masuk</p>
         <p className="break-all text-sm text-[#F5F3FF]">{user.email ?? "—"}</p>
       </div>
 

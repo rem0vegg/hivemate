@@ -16,8 +16,10 @@ const otpSchema = z.string().trim().regex(/^\d{6}$/, "Kode harus 6 digit angka."
 export type ActionState = { error?: string; email?: string; step: "email" | "kode" };
 
 export async function kirimKode(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const parsed = emailSchema.safeParse(formData.get("email"));
-  if (!parsed.success) return { step: "email", error: parsed.error.issues[0].message };
+  // Email mentah ikut dikembalikan saat galat, supaya form tidak kosong.
+  const mentah = String(formData.get("email") ?? "");
+  const parsed = emailSchema.safeParse(mentah);
+  if (!parsed.success) return { step: "email", email: mentah, error: parsed.error.issues[0].message };
 
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithOtp({
@@ -27,7 +29,11 @@ export async function kirimKode(_prev: ActionState, formData: FormData): Promise
   if (error) {
     // Alasan asli dicatat di terminal untuk debugging; user hanya melihat pesan umum.
     console.error("[masuk] signInWithOtp gagal:", error.status, error.message);
-    return { step: "email", error: "Kode belum bisa dikirim. Coba lagi sebentar." };
+    // 429 = terlalu sering meminta kode.
+    const pesan = error.status === 429
+      ? "Terlalu sering meminta kode. Tunggu sebentar, lalu coba lagi."
+      : "Kode belum bisa dikirim. Coba lagi, dan pastikan alamat email benar.";
+    return { step: "email", email: parsed.data, error: pesan };
   }
 
   return { step: "kode", email: parsed.data };
@@ -35,13 +41,14 @@ export async function kirimKode(_prev: ActionState, formData: FormData): Promise
 
 export async function verifikasiKode(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const email = emailSchema.safeParse(formData.get("email"));
-  const token = otpSchema.safeParse(formData.get("kode"));
+  // Spasi dan tanda hubung dibuang, jadi kode yang ditempel seperti "123 456" tetap diterima.
+  const token = otpSchema.safeParse(String(formData.get("kode") ?? "").replace(/\D/g, ""));
   if (!email.success) return { step: "email", error: email.error.issues[0].message };
   if (!token.success) return { step: "kode", email: email.data, error: token.error.issues[0].message };
 
   const supabase = await createClient();
   const { error } = await supabase.auth.verifyOtp({ email: email.data, token: token.data, type: "email" });
-  if (error) return { step: "kode", email: email.data, error: "Kode salah atau sudah kedaluwarsa." };
+  if (error) return { step: "kode", email: email.data, error: "Kode salah atau sudah kedaluwarsa. Minta kode baru di bawah." };
 
   redirect("/lomba");
 }

@@ -3,25 +3,39 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
-export async function tambahLomba(formData: FormData) {
+export type TambahState = {
+  error?: string;
+  // Isian dikembalikan supaya form tidak kosong setelah galat.
+  nilai?: Record<string, string>;
+};
+
+const KOLOM = ["name", "organizer", "event_date", "register_deadline", "prize_pool", "link_resmi"] as const;
+
+export async function tambahLomba(_prev: TambahState, formData: FormData): Promise<TambahState> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/masuk");
 
+  const nilai: Record<string, string> = {};
+  for (const k of KOLOM) nilai[k] = String(formData.get(k) ?? "");
+
   const { data, error } = await supabase.rpc("tambah_lomba", {
-    p_name: String(formData.get("name") ?? ""),
-    p_organizer: String(formData.get("organizer") ?? ""),
-    p_event_date: String(formData.get("event_date") ?? ""),
-    p_register_deadline: String(formData.get("register_deadline") ?? ""),
-    p_prize_pool: String(formData.get("prize_pool") ?? ""),
-    p_link_resmi: String(formData.get("link_resmi") ?? ""),
+    p_name: nilai.name,
+    p_organizer: nilai.organizer,
+    p_event_date: nilai.event_date,
+    p_register_deadline: nilai.register_deadline,
+    p_prize_pool: nilai.prize_pool,
+    p_link_resmi: nilai.link_resmi,
   });
 
   if (error) {
     console.error("[admin-tambah-lomba] rpc gagal:", error.code, error.message);
-    // Pesan dari fungsi database dipakai apa adanya karena sudah ditulis untuk pengguna.
-    const pesan = error.code === "P0001" ? error.message : "Lomba belum bisa disimpan. Coba lagi sebentar.";
-    redirect(`/admin/lomba/tambah?pesan=${encodeURIComponent(pesan)}`);
+    // Pesan fungsi database ditulis untuk pengguna, tetapi huruf kecil dan tanpa titik. Dirapikan di sini.
+    const rapi = error.message ? error.message.charAt(0).toUpperCase() + error.message.slice(1) + "." : "";
+    return {
+      error: error.code === "P0001" && rapi ? rapi : "Lomba belum bisa disimpan. Coba lagi sebentar.",
+      nilai,
+    };
   }
   redirect(`/lomba/${data}`);
 }

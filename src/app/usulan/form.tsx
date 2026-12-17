@@ -24,6 +24,8 @@ const TANDA_WAJIB = <span aria-hidden="true" className="ml-0.5 text-[#FF8FA3]">*
 export default function FormUsulan() {
   const [state, aksi, pending] = useActionState(ajukanUsulan, awal);
   const err = state.fieldErrors ?? {};
+  // Setelah galat, isian yang dikirim dipakai lagi. Tanpa itu React mengosongkan form dan pengguna mengetik ulang.
+  const v = state.nilai ?? {};
   const formRef = useRef<HTMLFormElement>(null);
   const [deskripsi, setDeskripsi] = useState("");
   const [ringkasan, setRingkasan] = useState<string | null>(null);
@@ -62,7 +64,7 @@ export default function FormUsulan() {
     setRingkasan(
       jumlah > 0
         ? `${jumlah} isian diisi dari deskripsi. Periksa lagi sebelum mengirim.`
-        : "Tidak ada info yang bisa dibaca dari deskripsi. Isi manual ya.",
+        : "Tidak ada info yang bisa dibaca dari deskripsi. Isi manual.",
     );
   }
 
@@ -95,31 +97,32 @@ export default function FormUsulan() {
 
       <div className="flex flex-col gap-2">
         <Label htmlFor="name">Nama lomba{TANDA_WAJIB}</Label>
-        <Input id="name" name="name" maxLength={80} required aria-invalid={!!err.name} />
+        <Input id="name" name="name" maxLength={80} required defaultValue={v.name ?? ""} aria-invalid={!!err.name} />
         {err.name && <p role="alert" className="text-sm text-[#FF8FA3]">{err.name}</p>}
       </div>
 
       <div className="flex flex-col gap-2">
         <Label htmlFor="organizer">Penyelenggara{TANDA_WAJIB}</Label>
-        <Input id="organizer" name="organizer" maxLength={80} required aria-invalid={!!err.organizer} />
+        <Input id="organizer" name="organizer" maxLength={80} required defaultValue={v.organizer ?? ""} aria-invalid={!!err.organizer} />
         {err.organizer && <p role="alert" className="text-sm text-[#FF8FA3]">{err.organizer}</p>}
       </div>
 
       <div className="flex flex-col gap-2">
         <Label htmlFor="event_date">Tanggal acara{TANDA_WAJIB}</Label>
-        <Input id="event_date" name="event_date" type="date" required aria-invalid={!!err.event_date} className="[color-scheme:dark]" />
+        <Input id="event_date" name="event_date" type="date" required defaultValue={v.event_date ?? ""} aria-invalid={!!err.event_date} className="[color-scheme:dark]" />
         {err.event_date && <p role="alert" className="text-sm text-[#FF8FA3]">{err.event_date}</p>}
       </div>
 
       <div className="flex flex-col gap-2">
         <Label htmlFor="register_deadline">Deadline pendaftaran{TANDA_WAJIB}</Label>
-        <Input id="register_deadline" name="register_deadline" type="date" required aria-invalid={!!err.register_deadline} className="[color-scheme:dark]" />
+        <Input id="register_deadline" name="register_deadline" type="date" required defaultValue={v.register_deadline ?? ""} aria-invalid={!!err.register_deadline} className="[color-scheme:dark]" />
         {err.register_deadline && <p role="alert" className="text-sm text-[#FF8FA3]">{err.register_deadline}</p>}
       </div>
 
       <div className="flex flex-col gap-2">
         <Label htmlFor="postingan_resmi">Link postingan lomba{TANDA_WAJIB}</Label>
-        <Input id="postingan_resmi" name="postingan_resmi" type="url" maxLength={300} placeholder="https://www.instagram.com/p/..." required aria-invalid={!!err.postingan_resmi} />
+        <p className="text-xs text-[#B8B5D9]">Admin memakai link ini untuk memverifikasi usulan.</p>
+        <Input id="postingan_resmi" name="postingan_resmi" type="url" maxLength={300} placeholder="https://www.instagram.com/p/..." required defaultValue={v.postingan_resmi ?? ""} aria-invalid={!!err.postingan_resmi} />
         {err.postingan_resmi && <p role="alert" className="text-sm text-[#FF8FA3]">{err.postingan_resmi}</p>}
       </div>
 

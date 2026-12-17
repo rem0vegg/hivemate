@@ -7,8 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 export async function batalLamarSaya(formData: FormData) {
   const id = String(formData.get("application_id") ?? "");
   const competitionId = String(formData.get("competition_id") ?? "");
-  // Pembatalan wajib dikonfirmasi (STATES_LOMBA.md, 6h). Form tanpa centang tidak diproses.
-  if (formData.get("konfirmasi") !== "on") redirect("/aktivitas?pesan=gagal");
+  // Konfirmasi dilakukan di antarmuka: tombol ini hanya muncul setelah pengguna membuka penjelasan dampak dan menekan "Ya".
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/masuk");

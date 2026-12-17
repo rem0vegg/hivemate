@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { simpanProfil, type ProfilState } from "./actions";
+import { keluar, simpanProfil, type ProfilState } from "./actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,7 +21,10 @@ export default function LengkapiProfilPage() {
       <div>
         <p className="text-xs uppercase tracking-[0.06em] text-[#818CE4]">Profil baru</p>
         <h1 className="mt-2 text-3xl font-semibold">Lengkapi profil dulu.</h1>
-        <p className="mt-2 text-sm text-[#B8B5D9]">Isi sekitar satu menit. Tim lain akan melihat profil ini.</p>
+        <p className="mt-2 text-sm text-[#B8B5D9]">Isi sekitar satu menit.</p>
+        <p className="mt-2 text-sm text-[#B8B5D9]">
+          Username, angkatan, level, kategori, dan email BINUS kamu terlihat oleh pengguna lain yang sudah masuk.
+        </p>
       </div>
 
       <form action={aksi} className="flex flex-col gap-5" noValidate>
@@ -41,7 +44,7 @@ export default function LengkapiProfilPage() {
           <legend className="text-sm font-medium">Level</legend>
           <div className="flex flex-wrap gap-2">
             {LEVELS.map((l) => (
-              <label key={l} className="flex h-11 cursor-pointer items-center rounded-lg border border-[#353566] px-4 text-sm has-[:checked]:border-[#818CE4] has-[:checked]:bg-[#1B267E] has-[:checked]:text-[#818CE4] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[#818CE4]">
+              <label key={l} className="flex h-11 cursor-pointer items-center rounded-lg border border-[#353566] px-4 text-sm has-[:checked]:border-[#818CE4] has-[:checked]:bg-[#1B267E] has-[:checked]:text-[#F5F3FF] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[#818CE4]">
                 <input type="radio" name="level" value={l} className="sr-only" required defaultChecked={v.level === l} />
                 {l}
               </label>
@@ -54,7 +57,7 @@ export default function LengkapiProfilPage() {
           <legend className="text-sm font-medium">Kategori (pilih minimal satu)</legend>
           <div className="flex flex-wrap gap-2">
             {CATEGORIES.map((c) => (
-              <label key={c} className="flex min-h-11 cursor-pointer items-center rounded-lg border border-[#353566] px-4 text-sm has-[:checked]:border-[#818CE4] has-[:checked]:bg-[#1B267E] has-[:checked]:text-[#818CE4] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[#818CE4]">
+              <label key={c} className="flex min-h-11 cursor-pointer items-center rounded-lg border border-[#353566] px-4 text-sm has-[:checked]:border-[#818CE4] has-[:checked]:bg-[#1B267E] has-[:checked]:text-[#F5F3FF] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[#818CE4]">
                 <input type="checkbox" name="categories" value={c} className="sr-only" defaultChecked={v.categories.includes(c)} />
                 {c}
               </label>
@@ -68,6 +71,13 @@ export default function LengkapiProfilPage() {
         <Button type="submit" disabled={pending} className="h-11 bg-[#1F2B8F] text-[#F5F3FF] hover:bg-[#172069]">
           {pending ? "Menyimpan..." : "Mulai cari tim"}
         </Button>
+      </form>
+
+      {/* Jalan keluar bagi yang salah masuk dengan akun lain. */}
+      <form action={keluar} className="border-t border-[#353566] pt-4">
+        <button type="submit" className="inline-flex h-11 items-center text-sm text-[#818CE4] underline-offset-4 hover:underline">
+          Bukan kamu? Keluar
+        </button>
       </form>
     </main>
   );

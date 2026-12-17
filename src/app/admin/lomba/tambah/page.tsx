@@ -3,29 +3,18 @@ import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { tambahLomba } from "./actions";
+import FormTambah from "./form-tambah";
 
-export default function TambahLombaPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ pesan?: string | string[] }>;
-}) {
+export default function TambahLombaPage() {
   return (
     <Suspense fallback={<p className="mx-auto mt-6 max-w-2xl p-6 text-sm text-[#B8B5D9]">Memuat...</p>}>
-      <Isi searchParams={searchParams} />
+      <Isi />
     </Suspense>
   );
 }
 
-async function Isi({
-  searchParams,
-}: {
-  searchParams: Promise<{ pesan?: string | string[] }>;
-}) {
+async function Isi() {
   await connection();
-  const params = await searchParams;
-  const pesan = typeof params.pesan === "string" ? params.pesan.slice(0, 200) : null;
-
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/masuk");
@@ -46,37 +35,7 @@ async function Isi({
         <p className="mt-2 text-sm text-[#B8B5D9]">Lomba langsung tayang di katalog.</p>
       </div>
 
-      {pesan && <p role="alert" className="text-sm text-[#FF8FA3]">{pesan}</p>}
-
-      <form action={tambahLomba} className="flex flex-col gap-4">
-        <div className="flex flex-col gap-2">
-          <label htmlFor="name" className="text-sm font-medium">Nama lomba (3–80 karakter)</label>
-          <input id="name" name="name" required minLength={3} maxLength={80} className="h-11 rounded-lg border border-[#353566] bg-[#1C1C3A] px-3 text-sm text-[#F5F3FF]" />
-        </div>
-        <div className="flex flex-col gap-2">
-          <label htmlFor="organizer" className="text-sm font-medium">Penyelenggara (2–80 karakter)</label>
-          <input id="organizer" name="organizer" required minLength={2} maxLength={80} className="h-11 rounded-lg border border-[#353566] bg-[#1C1C3A] px-3 text-sm text-[#F5F3FF]" />
-        </div>
-        <div className="flex flex-col gap-2">
-          <label htmlFor="event_date" className="text-sm font-medium">Tanggal lomba</label>
-          <input id="event_date" name="event_date" type="date" required className="h-11 rounded-lg border border-[#353566] bg-[#1C1C3A] px-3 text-sm text-[#F5F3FF]" />
-        </div>
-        <div className="flex flex-col gap-2">
-          <label htmlFor="register_deadline" className="text-sm font-medium">Deadline pendaftaran</label>
-          <input id="register_deadline" name="register_deadline" type="date" required className="h-11 rounded-lg border border-[#353566] bg-[#1C1C3A] px-3 text-sm text-[#F5F3FF]" />
-        </div>
-        <div className="flex flex-col gap-2">
-          <label htmlFor="prize_pool" className="text-sm font-medium">Prize pool (opsional)</label>
-          <input id="prize_pool" name="prize_pool" maxLength={80} className="h-11 rounded-lg border border-[#353566] bg-[#1C1C3A] px-3 text-sm text-[#F5F3FF]" />
-        </div>
-        <div className="flex flex-col gap-2">
-          <label htmlFor="link_resmi" className="text-sm font-medium">Link resmi (opsional, https)</label>
-          <input id="link_resmi" name="link_resmi" type="url" maxLength={300} placeholder="https://" className="h-11 rounded-lg border border-[#353566] bg-[#1C1C3A] px-3 text-sm text-[#F5F3FF]" />
-        </div>
-        <button type="submit" className="h-11 self-start rounded-lg bg-[#1F2B8F] px-5 text-sm font-medium text-[#F5F3FF] hover:bg-[#172069]">
-          Simpan lomba
-        </button>
-      </form>
+      <FormTambah />
     </main>
   );
 }

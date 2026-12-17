@@ -8,24 +8,50 @@ import { BUCKET_FOTO, MASA_BERLAKU_URL } from "@/lib/foto";
 
 // Link kontak tim memakai aturan yang sama dengan link resmi: hanya https.
 const linkAman = linkResmiAman;
-import { batalLamar, bubarkanTim, bukaLowongan, keluarkanAnggota, laporTim, lamar, terimaLamaran, tolakLamaran, tutupRecruitment, ubahTim } from "./actions";
+import { batalLamar, bubarkanTim, bukaLowongan, keluarkanAnggota, keluarTim, laporTim, lamar, terimaLamaran, tolakLamaran, tutupRecruitment } from "./actions";
+import FormUbahTim from "./form-ubah-tim";
+import KonfirmasiAksi from "@/components/konfirmasi-aksi";
+import PesanAksi from "@/components/pesan-aksi";
+import TombolAksi from "@/components/tombol-aksi";
+import { GAYA } from "@/lib/gaya";
 
 // Pesan keberhasilan tampil hijau. Selebihnya (galat) tampil merah.
-const PESAN_SUKSES = new Set(["tim-dibubarkan", "anggota-dikeluarkan", "tim-diubah", "recruitment-ditutup", "lowongan-dibuka"]);
+const PESAN_SUKSES = new Set([
+  "lamaran-terkirim", "lamaran-dibatalkan", "lamaran-diterima", "lamaran-ditolak", "laporan-terkirim",
+  "tim-dibubarkan", "anggota-dikeluarkan", "keluar-tim", "tim-diubah", "recruitment-ditutup", "lowongan-dibuka",
+]);
 
 const PESAN: Record<string, string> = {
-  "sudah-aktif": "Kamu sudah punya lamaran aktif di lomba ini.",
-  "tim-penuh": "Tim ini sudah penuh.",
-  tutup: "Pendaftaran untuk lomba ini sudah ditutup.",
-  "sudah-lapor": "Kamu sudah melaporkan tim ini.",
+  // Berhasil
+  "lamaran-terkirim": "Lamaran terkirim. Ketua tim mendapat notifikasi.",
+  "lamaran-dibatalkan": "Lamaran dibatalkan. Kamu bisa melamar tim lain.",
+  "lamaran-diterima": "Lamaran diterima. Pelamar sudah masuk ke tim.",
+  "lamaran-ditolak": "Lamaran ditolak. Pelamar mendapat notifikasi.",
+  "laporan-terkirim": "Laporan kamu sudah dikirim dan akan ditinjau admin.",
   "tim-dibubarkan": "Tim sudah dibubarkan. Lowongannya ikut ditutup.",
   "recruitment-ditutup": "Recruitment ditutup. Tim tidak lagi menerima lamaran baru.",
   "lowongan-dibuka": "Lowongan tim dibuka lagi.",
   "anggota-dikeluarkan": "Anggota sudah dikeluarkan dari tim.",
+  "keluar-tim": "Kamu sudah keluar dari tim. Kamu bisa melamar tim lain selama pendaftaran dibuka.",
   "tim-diubah": "Perubahan tim tersimpan.",
-  "tim-tidak-valid": "Nama tim harus 2–40 karakter dan link kontak harus https.",
-  "laporan-terkirim": "Laporan kamu sudah dikirim dan akan ditinjau admin.",
-  gagal: "Aksi belum bisa diproses. Coba lagi sebentar.",
+  // Gagal, dengan penyebab dan langkah berikutnya
+  "sudah-aktif": "Kamu sudah punya lamaran aktif di lomba ini. Batalkan dulu kalau mau melamar tim lain.",
+  "tim-penuh": "Tim ini sudah penuh.",
+  "tim-tutup": "Tim ini tidak menerima anggota baru.",
+  "tim-ditangguhkan": "Tim ini sedang ditangguhkan admin.",
+  tutup: "Pendaftaran untuk lomba ini sudah ditutup.",
+  "sudah-lapor": "Kamu sudah melaporkan tim ini.",
+  "lamaran-tidak-aktif": "Lamaran ini sudah tidak aktif, misalnya sudah diputuskan atau dibatalkan. Muat ulang halaman.",
+  "bukan-ketua": "Hanya ketua tim yang bisa melakukan ini.",
+  "ketua-tetap": "Ketua tidak bisa dikeluarkan dari tim.",
+  "ketua-tidak-keluar": "Ketua tidak bisa keluar dari tim. Bubarkan tim kalau perlu.",
+  "bukan-anggota": "Kamu bukan anggota tim ini.",
+  "anggota-hilang": "Anggota itu sudah tidak ada di tim ini. Muat ulang halaman.",
+  "tim-hilang": "Tim tidak ditemukan. Muat ulang halaman.",
+  "lowongan-sudah-buka": "Lowongan tim ini sudah terbuka.",
+  "recruitment-status": "Recruitment tidak bisa ditutup dari status tim sekarang.",
+  "belum-konfirmasi": "Centang konfirmasi dulu sebelum melanjutkan.",
+  gagal: "Aksi belum berhasil. Muat ulang halaman, lalu coba lagi.",
 };
 
 export default function DetailLombaPage({
@@ -33,7 +59,7 @@ export default function DetailLombaPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ pesan?: string; galat?: string | string[] }>;
+  searchParams: Promise<{ pesan?: string }>;
 }) {
   return (
     <Suspense fallback={<p className="mx-auto mt-6 max-w-3xl p-6 text-sm text-[#B8B5D9]">Memuat lomba...</p>}>
@@ -57,6 +83,7 @@ type Tim = {
 type Pelamar = {
   id: string;
   team_id: string;
+  user_id: string;
   profiles: { display_name: string; level: string } | null;
 };
 
@@ -65,13 +92,11 @@ async function Detail({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ pesan?: string; galat?: string | string[] }>;
+  searchParams: Promise<{ pesan?: string }>;
 }) {
   await connection();
   const { id } = await params;
-  const { pesan, galat } = await searchParams;
-  // Pesan galat dari database dipotong dan tanda < > dibuang sebelum ditampilkan.
-  const galatTeks = typeof galat === "string" ? galat.slice(0, 200).replace(/[<>]/g, "") : null;
+  const { pesan } = await searchParams;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
@@ -122,7 +147,7 @@ async function Detail({
   const { data: pelamar } = user
     ? await supabase
         .from("team_applications")
-        .select("id, team_id, profiles:profiles!user_id(display_name, level)")
+        .select("id, team_id, user_id, profiles:profiles!user_id(display_name, level)")
         .eq("competition_id", id)
         .eq("status", "menunggu")
         .order("created_at", { ascending: true })
@@ -146,10 +171,7 @@ async function Detail({
         Daftar s.d. {new Date(lomba.register_deadline).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })} · Prize pool: {lomba.prize_pool ?? "Belum diumumkan"}
       </p>
 
-      {pesanTeks && (
-        <p role="status" className={`mt-4 text-sm ${PESAN_SUKSES.has(pesan!) ? "text-[#4ADE80]" : "text-[#FF8FA3]"}`}>{pesanTeks}</p>
-      )}
-      {galatTeks && <p role="alert" className="mt-4 text-sm text-[#FF8FA3]">{galatTeks}</p>}
+      <PesanAksi teks={pesanTeks} sukses={!!pesan && PESAN_SUKSES.has(pesan)} className="mt-4" />
 
       <p className="mt-3 text-sm font-medium text-[#818CE4]">{labelKeadaan(keadaan, lomba)}</p>
 
@@ -282,9 +304,7 @@ async function Detail({
                   {bisaDaftar && user && !adalahKetua && !adalahAnggota && t.status === "terbuka" && !lamaranSaya && (
                     <form action={lamar.bind(null, id)} className="mt-4">
                       <input type="hidden" name="team_id" value={t.id} />
-                      <button type="submit" className="h-11 rounded-lg bg-[#1F2B8F] px-5 text-sm font-medium text-[#F5F3FF] hover:bg-[#172069]">
-                        Lamar tim ini
-                      </button>
+                      <TombolAksi className={GAYA.primer} teksPending="Mengirim lamaran...">Lamar tim ini</TombolAksi>
                     </form>
                   )}
 
@@ -329,20 +349,31 @@ async function Detail({
                           rows={3}
                           className="rounded-lg border border-[#353566] bg-[#1C1C3A] p-3 text-sm text-[#F5F3FF]"
                         />
-                        <button type="submit" className="h-11 self-start rounded-lg border border-[#5C5C94] px-5 text-sm font-medium text-[#F5F3FF] hover:bg-[#272750]">
-                          Kirim laporan
-                        </button>
+                        <TombolAksi className={`self-start ${GAYA.sekunder}`} teksPending="Mengirim laporan...">Kirim laporan</TombolAksi>
                       </form>
                     </details>
                   )}
 
                   {lamarKeSini && lamaranSaya?.status === "menunggu" && (
-                    <form action={batalLamar.bind(null, id)} className="mt-4">
-                      <input type="hidden" name="application_id" value={lamaranSaya.id} />
-                      <button type="submit" className="h-11 rounded-lg border border-[#5C5C94] px-5 text-sm font-medium text-[#F5F3FF] hover:bg-[#272750]">
-                        Batalkan lamaran
-                      </button>
-                    </form>
+                    <KonfirmasiAksi label="Batalkan lamaran" className="mt-4">
+                      <p className="text-sm text-[#B8B5D9]">Slot tidak lagi dikunci untukmu, dan kamu bisa melamar lagi selama tim masih terbuka.</p>
+                      <form action={batalLamar.bind(null, id)}>
+                        <input type="hidden" name="application_id" value={lamaranSaya.id} />
+                        <TombolAksi className={GAYA.sekunder} teksPending="Membatalkan...">Ya, batalkan lamaran</TombolAksi>
+                      </form>
+                    </KonfirmasiAksi>
+                  )}
+
+                  {adalahAnggota && !adalahKetua && (
+                    <KonfirmasiAksi label="Keluar dari tim" bahaya className="mt-4">
+                      <p className="text-sm text-[#B8B5D9]">
+                        Slotmu dibuka lagi dan ketua mendapat notifikasi. Kamu bisa melamar tim lain selama pendaftaran masih dibuka.
+                      </p>
+                      <form action={keluarTim.bind(null, id)}>
+                        <input type="hidden" name="team_id" value={t.id} />
+                        <TombolAksi className={GAYA.bahaya} teksPending="Keluar...">Ya, keluar dari tim</TombolAksi>
+                      </form>
+                    </KonfirmasiAksi>
                   )}
 
                   {adalahKetua && (
@@ -351,36 +382,12 @@ async function Detail({
                         <summary className="inline-flex h-11 cursor-pointer items-center text-sm font-medium text-[#818CE4] underline-offset-4 hover:underline">
                           Ubah tim
                         </summary>
-                        <form action={ubahTim.bind(null, id)} className="mt-3 flex flex-col gap-3">
-                          <input type="hidden" name="team_id" value={t.id} />
-                          <label htmlFor={`ubah-nama-${t.id}`} className="text-sm font-medium">Nama tim (2–40 karakter)</label>
-                          <input id={`ubah-nama-${t.id}`} name="name" required minLength={2} maxLength={40} defaultValue={t.name} className="h-11 rounded-lg border border-[#353566] bg-[#1C1C3A] px-3 text-sm text-[#F5F3FF]" />
-                          <fieldset className="flex flex-col gap-2">
-                            <legend className="text-sm font-medium">Kategori (pilih satu sampai lima)</legend>
-                            <div className="flex flex-wrap gap-2">
-                              {["Binary Exploitation", "Cryptography", "Digital Forensics", "Web Exploitation", "Miscellaneous"].map((k) => (
-                                <label key={k} className="flex min-h-11 cursor-pointer items-center rounded-lg border border-[#353566] px-4 text-sm has-[:checked]:border-[#818CE4] has-[:checked]:bg-[#1B267E] has-[:checked]:text-[#818CE4] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[#818CE4]">
-                                  <input type="checkbox" name="categories" value={k} className="sr-only" defaultChecked={t.categories.includes(k)} />
-                                  {k}
-                                </label>
-                              ))}
-                            </div>
-                          </fieldset>
-                          <label htmlFor={`ubah-cari-${t.id}`} className="text-sm font-medium">Cari berapa anggota lagi?</label>
-                          <select id={`ubah-cari-${t.id}`} name="cari" defaultValue={String(Math.max(0, t.slot_total - t.team_members.length))} className="h-11 rounded-lg border border-[#353566] bg-[#1C1C3A] px-3 text-sm text-[#F5F3FF]">
-                            {[0, 1, 2]
-                              .filter((c) => t.team_members.length + c >= 2 && t.team_members.length + c <= 3)
-                              .map((c) => (
-                                <option key={c} value={c}>{c === 0 ? "Tidak cari lagi (tim penuh)" : `${c} orang`}</option>
-                              ))}
-                          </select>
-                          <p className="text-xs text-[#B8B5D9]">Dihitung dari anggota yang sudah masuk. Tim maksimal 3 orang termasuk ketua.</p>
-                          <label htmlFor={`ubah-link-${t.id}`} className="text-sm font-medium">Link kontak tim (opsional, https)</label>
-                          <input id={`ubah-link-${t.id}`} name="link_kontak" type="url" maxLength={300} defaultValue={t.link_kontak_tim ?? ""} className="h-11 rounded-lg border border-[#353566] bg-[#1C1C3A] px-3 text-sm text-[#F5F3FF]" />
-                          <button type="submit" className="h-11 self-start rounded-lg bg-[#1F2B8F] px-5 text-sm font-medium text-[#F5F3FF] hover:bg-[#172069]">
-                            Simpan perubahan
-                          </button>
-                        </form>
+                        <FormUbahTim
+                          competitionId={id}
+                          timId={t.id}
+                          awal={{ name: t.name, link_kontak: t.link_kontak_tim ?? "", categories: t.categories, cari: String(Math.max(0, t.slot_total - t.team_members.length)) }}
+                          pilihanCari={[0, 1, 2].filter((c) => t.team_members.length + c >= 2 && t.team_members.length + c <= 3)}
+                        />
                       </details>
 
                       <h4 className="text-sm font-semibold">Anggota</h4>
@@ -394,13 +401,16 @@ async function Detail({
                               <span className="text-[#B8B5D9]">· {m.role === "ketua" ? "Ketua" : "Anggota"}</span>
                             </span>
                             {m.role === "anggota" && (
-                              <form action={keluarkanAnggota.bind(null, id)}>
-                                <input type="hidden" name="team_id" value={t.id} />
-                                <input type="hidden" name="user_id" value={m.user_id} />
-                                <button type="submit" className="h-11 rounded-lg border border-[#5C5C94] px-4 text-sm font-medium text-[#F5F3FF] hover:bg-[#272750]">
-                                  Keluarkan
-                                </button>
-                              </form>
+                              <KonfirmasiAksi label="Keluarkan" bahaya>
+                                <p className="text-sm text-[#B8B5D9]">
+                                  {m.profiles?.display_name ?? "Anggota ini"} dikeluarkan dari tim dan mendapat notifikasi. Slotnya dibuka lagi.
+                                </p>
+                                <form action={keluarkanAnggota.bind(null, id)}>
+                                  <input type="hidden" name="team_id" value={t.id} />
+                                  <input type="hidden" name="user_id" value={m.user_id} />
+                                  <TombolAksi className={GAYA.bahaya} teksPending="Mengeluarkan...">Ya, keluarkan</TombolAksi>
+                                </form>
+                              </KonfirmasiAksi>
                             )}
                           </li>
                         ))}
@@ -410,30 +420,38 @@ async function Detail({
                       {pelamarTim.length === 0 ? (
                         <p className="mt-2 text-sm text-[#B8B5D9]">Belum ada pelamar.</p>
                       ) : (
+                        <>
+                        {sisa <= 0 && (
+                          <p className="mt-2 text-xs text-[#B8B5D9]">Slot penuh, jadi Terima nonaktif. Tambah slot lewat Ubah tim, atau keluarkan anggota.</p>
+                        )}
                         <ul className="mt-3 flex flex-col gap-3">
                           {pelamarTim.map((p) => (
                             <li key={p.id} className="flex flex-wrap items-center justify-between gap-3">
                               <span className="text-sm">
-                                {p.profiles?.display_name ?? "—"}{" "}
+                                <Link href={`/pemain/${p.user_id}`} className="underline-offset-4 hover:underline">
+                                  {p.profiles?.display_name ?? "—"}
+                                </Link>{" "}
                                 <span className="text-[#B8B5D9]">· {p.profiles?.level ?? ""}</span>
                               </span>
-                              <div className="flex gap-2">
+                              <div className="flex flex-wrap items-start gap-2">
                                 <form action={terimaLamaran.bind(null, id)}>
                                   <input type="hidden" name="application_id" value={p.id} />
-                                  <button type="submit" disabled={sisa <= 0} className="h-11 rounded-lg bg-[#1F2B8F] px-4 text-sm font-medium text-[#F5F3FF] hover:bg-[#172069] disabled:opacity-50">
-                                    Terima
-                                  </button>
+                                  <TombolAksi className={GAYA.primer} teksPending="Menerima..." disabled={sisa <= 0}>Terima</TombolAksi>
                                 </form>
-                                <form action={tolakLamaran.bind(null, id)}>
-                                  <input type="hidden" name="application_id" value={p.id} />
-                                  <button type="submit" className="h-11 rounded-lg border border-[#5C5C94] px-4 text-sm font-medium text-[#F5F3FF] hover:bg-[#272750]">
-                                    Tolak
-                                  </button>
-                                </form>
+                                <KonfirmasiAksi label="Tolak" bahaya>
+                                  <p className="text-sm text-[#B8B5D9]">
+                                    {p.profiles?.display_name ?? "Pelamar ini"} mendapat notifikasi bahwa lamarannya ditolak.
+                                  </p>
+                                  <form action={tolakLamaran.bind(null, id)}>
+                                    <input type="hidden" name="application_id" value={p.id} />
+                                    <TombolAksi className={GAYA.bahaya} teksPending="Menolak...">Ya, tolak</TombolAksi>
+                                  </form>
+                                </KonfirmasiAksi>
                               </div>
                             </li>
                           ))}
                         </ul>
+                        </>
                       )}
 
                       {(t.status === "terbuka" || t.status === "penuh") && (
@@ -463,9 +481,7 @@ async function Detail({
                           <p className="text-sm text-[#B8B5D9]">
                             Lowongan sedang ditutup. Buka lagi kalau masih mau cari anggota.
                           </p>
-                          <button type="submit" className="h-11 self-start rounded-lg bg-[#1F2B8F] px-5 text-sm font-medium text-[#F5F3FF] hover:bg-[#172069]">
-                            Buka lowongan
-                          </button>
+                          <TombolAksi className={`self-start ${GAYA.primer}`} teksPending="Membuka...">Buka lowongan</TombolAksi>
                         </form>
                       )}
 

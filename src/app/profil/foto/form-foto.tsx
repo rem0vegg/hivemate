@@ -8,28 +8,31 @@ const awal: FotoState = {};
 
 export default function FormFoto({ fotoUrl }: { fotoUrl: string | null }) {
   const [state, aksi, pending] = useActionState(unggahFotoProfil, awal);
-  const [pratinjau, setPratinjau] = useState<string | null>(null);
+  // Pratinjau memakai URL lokal dan dikaitkan ke status aksi saat berkas dipilih. Setelah unggahan selesai,
+  // status berganti, jadi pratinjau otomatis kosong: pesan "Foto tersimpan" tampil dan tombol nonaktif lagi.
+  const [pilihan, setPilihan] = useState<{ url: string; untuk: FotoState } | null>(null);
   const [pesanKlien, setPesanKlien] = useState<string | null>(null);
+  const pratinjau = pilihan && pilihan.untuk === state ? pilihan.url : null;
 
-  // Pratinjau memakai URL lokal. Berkas tidak dikirim sampai user menekan tombol.
+  // Berkas tidak dikirim sampai user menekan tombol. URL lokal dilepas saat diganti atau saat form ditutup.
+  const urlPilihan = pilihan?.url;
   useEffect(() => {
     return () => {
-      if (pratinjau) URL.revokeObjectURL(pratinjau);
+      if (urlPilihan) URL.revokeObjectURL(urlPilihan);
     };
-  }, [pratinjau]);
+  }, [urlPilihan]);
 
   const pilihBerkas = (e: React.ChangeEvent<HTMLInputElement>) => {
     const berkas = e.target.files?.[0];
     setPesanKlien(null);
-    if (pratinjau) URL.revokeObjectURL(pratinjau);
-    setPratinjau(null);
+    setPilihan(null);
     if (!berkas) return;
     if (berkas.size > BATAS_UKURAN_FOTO) {
       setPesanKlien("Ukuran foto maksimal 2 MB.");
       e.target.value = "";
       return;
     }
-    setPratinjau(URL.createObjectURL(berkas));
+    setPilihan({ url: URL.createObjectURL(berkas), untuk: state });
   };
 
   const tampilkan = pratinjau ?? fotoUrl;
@@ -59,7 +62,7 @@ export default function FormFoto({ fotoUrl }: { fotoUrl: string | null }) {
         </div>
       </div>
 
-      {(pesanKlien || (state.error && !state.ok)) && (
+      {(pesanKlien || (state.error && !state.ok && !pratinjau)) && (
         <p role="alert" className="text-sm text-[#FF8FA3]">{pesanKlien ?? state.error}</p>
       )}
       {state.ok && !pratinjau && <p role="status" className="text-sm text-[#4ADE80]">Foto tersimpan.</p>}

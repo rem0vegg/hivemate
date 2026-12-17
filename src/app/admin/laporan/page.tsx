@@ -4,11 +4,26 @@ import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { abaikanLaporan, tangguhkanTim } from "./actions";
+import PesanAksi from "@/components/pesan-aksi";
+import TombolAksi from "@/components/tombol-aksi";
+import { GAYA } from "@/lib/gaya";
 
-export default function AdminLaporanPage() {
+const tanggal = (d: string) => new Date(d).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
+const PESAN: Record<string, string> = {
+  ditangguhkan: "Tim ditangguhkan. Ketua mendapat notifikasi.",
+  diabaikan: "Laporan diabaikan.",
+  "sudah-ditinjau": "Laporan ini sudah ditinjau. Daftar sudah diperbarui.",
+  "alasan-pendek": "Alasan penangguhan minimal 5 karakter.",
+  "belum-konfirmasi": "Centang konfirmasi dulu sebelum menangguhkan tim.",
+  gagal: "Aksi belum berhasil. Muat ulang halaman, lalu coba lagi.",
+};
+const SUKSES = new Set(["ditangguhkan", "diabaikan"]);
+
+export default function AdminLaporanPage({ searchParams }: { searchParams: Promise<{ pesan?: string }> }) {
   return (
     <Suspense fallback={<p className="mx-auto mt-6 max-w-3xl p-6 text-sm text-[#B8B5D9]">Memuat laporan...</p>}>
-      <Isi />
+      <Isi searchParams={searchParams} />
     </Suspense>
   );
 }
@@ -20,8 +35,9 @@ type Laporan = {
   team: { name: string; status: string; leader: { display_name: string } | null } | null;
 };
 
-async function Isi() {
+async function Isi({ searchParams }: { searchParams: Promise<{ pesan?: string }> }) {
   await connection();
+  const { pesan } = await searchParams;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/masuk");
@@ -52,13 +68,15 @@ async function Isi() {
         <p className="mt-2 text-sm text-[#B8B5D9]">{daftar.length} laporan belum ditinjau.</p>
       </div>
 
+      <PesanAksi teks={pesan ? PESAN[pesan] : null} sukses={!!pesan && SUKSES.has(pesan)} />
+
       {daftar.length === 0 ? (
         <p className="text-sm text-[#B8B5D9]">Tidak ada laporan yang menunggu.</p>
       ) : (
         <ul className="flex flex-col gap-4">
           {daftar.map((l) => (
             <li key={l.id} className="rounded-2xl border border-[#353566] bg-[#14142B] p-5">
-              <p className="text-xs text-[#B8B5D9]">Ketua: {l.team?.leader?.display_name ?? "—"}</p>
+              <p className="text-xs text-[#B8B5D9]">Ketua: {l.team?.leader?.display_name ?? "—"} · Dilaporkan {tanggal(l.created_at)}{l.team?.status === "ditangguhkan" ? " · Tim sudah ditangguhkan" : ""}</p>
               <h2 className="mt-1 font-semibold">{l.team?.name ?? "Tim tidak ditemukan"}</h2>
               <p className="mt-3 text-sm text-[#F5F3FF]">Alasan pelapor: {l.reason}</p>
 
@@ -77,16 +95,12 @@ async function Isi() {
                   <input type="checkbox" name="konfirmasi" required className="h-5 w-5" />
                   Saya yakin tim ini ditangguhkan. Ketua akan mendapat notifikasi.
                 </label>
-                <button type="submit" className="h-11 self-start rounded-lg bg-[#1F2B8F] px-5 text-sm font-medium text-[#F5F3FF] hover:bg-[#172069]">
-                  Tangguhkan tim
-                </button>
+                <TombolAksi className={`self-start ${GAYA.bahaya}`} teksPending="Menangguhkan...">Tangguhkan tim</TombolAksi>
               </form>
 
               <form action={abaikanLaporan} className="mt-3">
                 <input type="hidden" name="id" value={l.id} />
-                <button type="submit" className="h-11 rounded-lg border border-[#5C5C94] px-5 text-sm font-medium text-[#F5F3FF] hover:bg-[#272750]">
-                  Abaikan laporan
-                </button>
+                <TombolAksi className={GAYA.sekunder} teksPending="Mengabaikan...">Abaikan laporan</TombolAksi>
               </form>
             </li>
           ))}

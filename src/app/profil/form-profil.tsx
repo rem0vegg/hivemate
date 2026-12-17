@@ -48,7 +48,7 @@ export default function FormProfil({ nilai }: { nilai: NilaiProfil }) {
         <legend className="text-sm font-medium">Level</legend>
         <div className="flex flex-wrap gap-2">
           {LEVELS.map((l) => (
-            <label key={l} className="flex h-11 cursor-pointer items-center rounded-lg border border-[#353566] px-4 text-sm has-[:checked]:border-[#818CE4] has-[:checked]:bg-[#1B267E] has-[:checked]:text-[#818CE4] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[#818CE4]">
+            <label key={l} className="flex h-11 cursor-pointer items-center rounded-lg border border-[#353566] px-4 text-sm has-[:checked]:border-[#818CE4] has-[:checked]:bg-[#1B267E] has-[:checked]:text-[#F5F3FF] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[#818CE4]">
               <input type="radio" name="level" value={l} className="sr-only" required defaultChecked={v.level === l} />
               {l}
             </label>
@@ -61,7 +61,7 @@ export default function FormProfil({ nilai }: { nilai: NilaiProfil }) {
         <legend className="text-sm font-medium">Kategori (pilih minimal satu)</legend>
         <div className="flex flex-wrap gap-2">
           {CATEGORIES.map((c) => (
-            <label key={c} className="flex min-h-11 cursor-pointer items-center rounded-lg border border-[#353566] px-4 text-sm has-[:checked]:border-[#818CE4] has-[:checked]:bg-[#1B267E] has-[:checked]:text-[#818CE4] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[#818CE4]">
+            <label key={c} className="flex min-h-11 cursor-pointer items-center rounded-lg border border-[#353566] px-4 text-sm has-[:checked]:border-[#818CE4] has-[:checked]:bg-[#1B267E] has-[:checked]:text-[#F5F3FF] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[#818CE4]">
               <input type="checkbox" name="categories" value={c} className="sr-only" defaultChecked={v.categories.includes(c)} />
               {c}
             </label>

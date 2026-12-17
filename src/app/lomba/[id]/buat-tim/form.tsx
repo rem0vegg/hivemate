@@ -5,7 +5,7 @@ import { buatTim, type BuatTimState } from "./actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { CATEGORIES } from "@/lib/constants";
+import PilihKategori from "@/components/pilih-kategori";
 
 export default function FormBuatTim({ competitionId }: { competitionId: string }) {
   const aksi = buatTim.bind(null, competitionId);
@@ -20,25 +20,7 @@ export default function FormBuatTim({ competitionId }: { competitionId: string }
         {err.name && <p role="alert" className="text-sm text-[#FF8FA3]">{err.name}</p>}
       </div>
 
-      <fieldset className="flex flex-col gap-2">
-        <legend className="text-sm font-medium">Kategori (pilih satu sampai lima)</legend>
-        <div className="flex flex-wrap gap-2">
-          {CATEGORIES.map((c) => (
-            <label key={c} className="flex min-h-11 cursor-pointer items-center rounded-lg border border-[#353566] px-4 text-sm has-[:checked]:border-[#818CE4] has-[:checked]:bg-[#1B267E] has-[:checked]:text-[#818CE4] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[#818CE4]">
-              <input
-                type="checkbox"
-                name="categories"
-                value={c}
-                className="sr-only"
-                defaultChecked={state.nilai?.categories?.includes(c) ?? false}
-                aria-invalid={!!err.categories}
-              />
-              {c}
-            </label>
-          ))}
-        </div>
-        {err.categories && <p role="alert" className="text-sm text-[#FF8FA3]">{err.categories}</p>}
-      </fieldset>
+      <PilihKategori terpilih={state.nilai?.categories ?? []} galat={err.categories} idGalat="err-kategori" />
 
       <div className="flex flex-col gap-2">
         <Label htmlFor="cari">Cari berapa anggota lagi?</Label>
