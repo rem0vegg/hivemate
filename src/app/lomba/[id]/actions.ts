@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { ambilKategori } from "@/lib/kategori";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { z } from "zod";
@@ -101,8 +102,13 @@ const ubahSchema = z.object({
         return false;
       }
     }),
-  category: z.enum(["Binary Exploitation", "Cryptography", "Digital Forensics", "Web Exploitation", "Miscellaneous"]),
-  slot_total: z.coerce.number().int().min(2).max(3),
+  // Satu sampai lima kategori, sama dengan buat tim dan profil.
+  categories: z
+    .array(z.enum(["Binary Exploitation", "Cryptography", "Digital Forensics", "Web Exploitation", "Miscellaneous"]))
+    .min(1)
+    .max(5),
+  // Jumlah anggota yang masih dicari. Slot total dihitung dari anggota yang sudah ada.
+  cari: z.coerce.number().int().min(0).max(2),
 });
 
 export async function ubahTim(competitionId: string, formData: FormData) {
@@ -110,19 +116,26 @@ export async function ubahTim(competitionId: string, formData: FormData) {
   const parsed = ubahSchema.safeParse({
     name: formData.get("name") ?? "",
     link_kontak: formData.get("link_kontak") ?? "",
-    category: formData.get("category") ?? "",
-    slot_total: formData.get("slot_total") ?? "",
+    categories: ambilKategori(formData),
+    cari: formData.get("cari") ?? "",
   });
   if (!parsed.success) gagal(competitionId, "tim-tidak-valid");
   const { supabase } = await ambilUser();
+
+  // Slot total = anggota yang sudah masuk + yang masih dicari. Dihitung ulang di server, bukan dari form.
+  const { count, error: errHitung } = await supabase
+    .from("team_members")
+    .select("user_id", { count: "exact", head: true })
+    .eq("team_id", teamId);
+  if (errHitung || count === null) gagal(competitionId, "gagal");
 
   // Fungsi database mengecek ulang semua aturan (ketua, ditangguhkan, deadline, slot, format).
   const { error } = await supabase.rpc("ubah_tim", {
     p_team_id: teamId,
     p_name: parsed.data.name,
     p_link: parsed.data.link_kontak,
-    p_category: parsed.data.category,
-    p_slot_total: parsed.data.slot_total,
+    p_categories: parsed.data.categories,
+    p_slot_total: count + parsed.data.cari,
   });
 
   if (error) {
@@ -134,6 +147,22 @@ export async function ubahTim(competitionId: string, formData: FormData) {
     gagal(competitionId, "gagal");
   }
   redirect(`/lomba/${competitionId}?pesan=tim-diubah`);
+}
+
+export async function bukaLowongan(competitionId: string, formData: FormData) {
+  const teamId = String(formData.get("team_id") ?? "");
+  const { supabase } = await ambilUser();
+
+  // Fungsi database mengecek ketua, status ditutup, dan deadline pendaftaran.
+  const { error } = await supabase.rpc("buka_lowongan", { p_team_id: teamId });
+  if (error) {
+    console.error("[buka-lowongan] rpc gagal:", error.code, error.message);
+    if (error.code === "P0001") {
+      redirect(`/lomba/${competitionId}?galat=${encodeURIComponent(error.message.slice(0, 200))}`);
+    }
+    gagal(competitionId, "gagal");
+  }
+  redirect(`/lomba/${competitionId}?pesan=lowongan-dibuka`);
 }
 
 export async function tutupRecruitment(competitionId: string, formData: FormData) {

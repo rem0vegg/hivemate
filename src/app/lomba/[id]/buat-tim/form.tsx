@@ -16,30 +16,43 @@ export default function FormBuatTim({ competitionId }: { competitionId: string }
     <form action={formAksi} className="flex flex-col gap-5" noValidate>
       <div className="flex flex-col gap-2">
         <Label htmlFor="name">Nama tim</Label>
-        <Input id="name" name="name" maxLength={40} required aria-invalid={!!err.name} />
+        <Input id="name" name="name" maxLength={40} required defaultValue={state.nilai?.name ?? ""} aria-invalid={!!err.name} />
         {err.name && <p role="alert" className="text-sm text-[#FF8FA3]">{err.name}</p>}
       </div>
 
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="category">Kategori</Label>
-        <select id="category" name="category" required aria-invalid={!!err.category} className="h-11 rounded-lg border border-[#353566] bg-[#1C1C3A] px-3 text-sm text-[#F5F3FF]">
-          <option value="">Pilih kategori</option>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="text-sm font-medium">Kategori (pilih satu sampai lima)</legend>
+        <div className="flex flex-wrap gap-2">
           {CATEGORIES.map((c) => (
-            <option key={c} value={c}>{c}</option>
+            <label key={c} className="flex min-h-11 cursor-pointer items-center rounded-lg border border-[#353566] px-4 text-sm has-[:checked]:border-[#818CE4] has-[:checked]:bg-[#1B267E] has-[:checked]:text-[#818CE4] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[#818CE4]">
+              <input
+                type="checkbox"
+                name="categories"
+                value={c}
+                className="sr-only"
+                defaultChecked={state.nilai?.categories?.includes(c) ?? false}
+                aria-invalid={!!err.categories}
+              />
+              {c}
+            </label>
           ))}
-        </select>
-        {err.category && <p role="alert" className="text-sm text-[#FF8FA3]">{err.category}</p>}
-      </div>
+        </div>
+        {err.categories && <p role="alert" className="text-sm text-[#FF8FA3]">{err.categories}</p>}
+      </fieldset>
 
       <div className="flex flex-col gap-2">
-        <Label htmlFor="slot_total">Jumlah anggota tim</Label>
-        <Input id="slot_total" name="slot_total" type="number" min={2} max={3} defaultValue={3} required aria-invalid={!!err.slot_total} />
-        {err.slot_total && <p role="alert" className="text-sm text-[#FF8FA3]">{err.slot_total}</p>}
+        <Label htmlFor="cari">Cari berapa anggota lagi?</Label>
+        <select id="cari" name="cari" required defaultValue={state.nilai?.cari ?? "2"} aria-invalid={!!err.cari} className="h-11 rounded-lg border border-[#353566] bg-[#1C1C3A] px-3 text-sm text-[#F5F3FF]">
+          <option value="1">1 orang</option>
+          <option value="2">2 orang</option>
+        </select>
+        <p className="text-xs text-[#B8B5D9]">Kamu sebagai ketua sudah terhitung. Tim maksimal 3 orang.</p>
+        {err.cari && <p role="alert" className="text-sm text-[#FF8FA3]">{err.cari}</p>}
       </div>
 
       <div className="flex flex-col gap-2">
         <Label htmlFor="link_kontak">Link kontak tim (opsional)</Label>
-        <Input id="link_kontak" name="link_kontak" type="url" placeholder="https://" maxLength={300} aria-invalid={!!err.link_kontak} />
+        <Input id="link_kontak" name="link_kontak" type="url" placeholder="https://" maxLength={300} defaultValue={state.nilai?.link_kontak ?? ""} aria-invalid={!!err.link_kontak} />
         <p className="text-xs text-[#B8B5D9]">Link grup chat di luar aplikasi. Hanya anggota dan ketua yang bisa melihatnya.</p>
         {err.link_kontak && <p role="alert" className="text-sm text-[#FF8FA3]">{err.link_kontak}</p>}
       </div>

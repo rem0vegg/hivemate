@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import FormProfil from "./form-profil";
+import FormFoto from "./foto/form-foto";
+import { BUCKET_FOTO, MASA_BERLAKU_URL } from "@/lib/foto";
 import { keluar } from "./lengkapi/actions";
 
 export default function ProfilPage({ searchParams }: { searchParams: Promise<{ tersimpan?: string }> }) {
@@ -23,10 +25,14 @@ async function Isi({ searchParams }: { searchParams: Promise<{ tersimpan?: strin
 
   const { data: profil } = await supabase
     .from("profiles")
-    .select("display_name, batch_year, level, categories")
+    .select("display_name, batch_year, level, categories, foto_path")
     .eq("id", user.id)
     .maybeSingle();
   if (!profil) redirect("/profil/lengkapi");
+
+  const fotoUrl = profil.foto_path
+    ? (await supabase.storage.from(BUCKET_FOTO).createSignedUrl(profil.foto_path, MASA_BERLAKU_URL)).data?.signedUrl ?? null
+    : null;
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col gap-6 p-6">
@@ -44,6 +50,8 @@ async function Isi({ searchParams }: { searchParams: Promise<{ tersimpan?: strin
       <div className="flex flex-col gap-1 rounded-lg border border-dashed border-[#353566] px-4 py-3 opacity-60">
         <p className="break-all text-sm text-[#F5F3FF]">{user.email ?? "—"}</p>
       </div>
+
+      <FormFoto fotoUrl={fotoUrl} />
 
       <FormProfil nilai={profil} />
 

@@ -4,14 +4,14 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { keadaanLomba, labelKeadaan, linkResmiAman } from "@/lib/lomba";
+import { BUCKET_FOTO, MASA_BERLAKU_URL } from "@/lib/foto";
 
 // Link kontak tim memakai aturan yang sama dengan link resmi: hanya https.
 const linkAman = linkResmiAman;
-import SlotTim from "@/components/slot-tim";
-import { batalLamar, bubarkanTim, keluarkanAnggota, laporTim, lamar, terimaLamaran, tolakLamaran, tutupRecruitment, ubahTim } from "./actions";
+import { batalLamar, bubarkanTim, bukaLowongan, keluarkanAnggota, laporTim, lamar, terimaLamaran, tolakLamaran, tutupRecruitment, ubahTim } from "./actions";
 
 // Pesan keberhasilan tampil hijau. Selebihnya (galat) tampil merah.
-const PESAN_SUKSES = new Set(["tim-dibubarkan", "anggota-dikeluarkan", "tim-diubah", "recruitment-ditutup"]);
+const PESAN_SUKSES = new Set(["tim-dibubarkan", "anggota-dikeluarkan", "tim-diubah", "recruitment-ditutup", "lowongan-dibuka"]);
 
 const PESAN: Record<string, string> = {
   "sudah-aktif": "Kamu sudah punya lamaran aktif di lomba ini.",
@@ -20,6 +20,7 @@ const PESAN: Record<string, string> = {
   "sudah-lapor": "Kamu sudah melaporkan tim ini.",
   "tim-dibubarkan": "Tim sudah dibubarkan. Lowongannya ikut ditutup.",
   "recruitment-ditutup": "Recruitment ditutup. Tim tidak lagi menerima lamaran baru.",
+  "lowongan-dibuka": "Lowongan tim dibuka lagi.",
   "anggota-dikeluarkan": "Anggota sudah dikeluarkan dari tim.",
   "tim-diubah": "Perubahan tim tersimpan.",
   "tim-tidak-valid": "Nama tim harus 2–40 karakter dan link kontak harus https.",
@@ -45,12 +46,12 @@ type Tim = {
   id: string;
   leader_id: string;
   name: string;
-  category: string;
+  categories: string[];
   slot_total: number;
   status: string;
   link_kontak_tim: string | null;
   leader: { display_name: string } | null;
-  team_members: { user_id: string; role: string; profiles: { display_name: string } | null }[];
+  team_members: { user_id: string; role: string; profiles: { display_name: string; foto_path: string | null } | null }[];
 };
 
 type Pelamar = {
@@ -84,13 +85,27 @@ async function Detail({
 
   const { data: tim } = await supabase
     .from("teams")
-    .select("id, name, category, slot_total, status, leader_id, link_kontak_tim, leader:profiles!leader_id(display_name), team_members(user_id, role, profiles:profiles!user_id(display_name))")
+    .select("id, name, categories, slot_total, status, leader_id, link_kontak_tim, leader:profiles!leader_id(display_name), team_members(user_id, role, profiles:profiles!user_id(display_name, foto_path))")
     .eq("competition_id", id)
     .order("created_at", { ascending: true });
   // Tim yang ditangguhkan admin hanya terlihat oleh ketuanya (STATES_LOMBA.md, bagian 4).
   const daftarTim = ((tim ?? []) as unknown as Tim[]).filter(
     (t) => t.status !== "ditangguhkan" || t.leader_id === user?.id,
   );
+
+  // Foto anggota: bucket privat, jadi dibuatkan signed URL sementara di server.
+  const jalurFoto = [
+    ...new Set(
+      daftarTim.flatMap((t) => t.team_members.map((m) => m.profiles?.foto_path).filter((p): p is string => !!p)),
+    ),
+  ];
+  const urlFoto = new Map<string, string>();
+  if (jalurFoto.length > 0) {
+    const { data: signed } = await supabase.storage.from(BUCKET_FOTO).createSignedUrls(jalurFoto, MASA_BERLAKU_URL);
+    for (const s of signed ?? []) {
+      if (s.path && s.signedUrl) urlFoto.set(s.path, s.signedUrl);
+    }
+  }
 
   // Lamaran aktif milik user di lomba ini (satu pemain = satu slot).
   const { data: lamaranSaya } = user
@@ -148,15 +163,6 @@ async function Detail({
         />
       )}
 
-      {keadaan !== "selesai" && (
-        <a
-          href={`/lomba/${lomba.id}/kalender`}
-          className="mt-4 inline-flex h-11 items-center rounded-lg border border-[#5C5C94] px-5 text-sm font-medium text-[#F5F3FF] hover:bg-[#272750]"
-        >
-          Tambah ke kalender
-        </a>
-      )}
-
       {lomba.jadwal && (
         <section className="mt-6" aria-labelledby="jadwal-lomba">
           <h2 id="jadwal-lomba" className="text-sm font-semibold">Jadwal</h2>
@@ -175,45 +181,48 @@ async function Detail({
         </section>
       )}
 
-      {linkResmiAman(lomba.link_resmi) && (
-        <a
-          href={linkResmiAman(lomba.link_resmi)!}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-4 inline-flex h-11 items-center rounded-lg border border-[#5C5C94] px-5 text-sm font-medium text-[#F5F3FF] hover:bg-[#272750]"
-        >
-          Buka situs resmi lomba
-        </a>
-      )}
-
-      {linkResmiAman(lomba.postingan_resmi) && (
-        <a
-          href={linkResmiAman(lomba.postingan_resmi)!}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-3 inline-flex h-11 items-center rounded-lg border border-[#5C5C94] px-5 text-sm font-medium text-[#F5F3FF] hover:bg-[#272750]"
-        >
-          Lihat postingan resmi
-        </a>
-      )}
-
-      {timSaya ? (
-        <Link
-          href={`#tim-${timSaya.id}`}
-          className="mt-6 inline-flex h-11 items-center rounded-lg border border-[#5C5C94] px-5 text-sm font-medium text-[#F5F3FF] hover:bg-[#272750]"
-        >
-          Lihat tim kamu
-        </Link>
-      ) : (
-        bisaDaftar && user && (
-          <Link
-            href={`/lomba/${lomba.id}/buat-tim`}
-            className="mt-6 inline-flex h-11 items-center rounded-lg bg-[#1F2B8F] px-5 text-sm font-medium text-[#F5F3FF] hover:bg-[#172069]"
+      {/* Tombol aksi dibungkus flex dengan jarak yang sama, supaya tidak saling menempel (mobile: wrap). */}
+      <div className="mt-6 flex flex-wrap gap-3">
+        {linkResmiAman(lomba.link_resmi) && (
+          <a
+            href={linkResmiAman(lomba.link_resmi)!}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex h-11 items-center rounded-lg border border-[#5C5C94] px-5 text-sm font-medium text-[#F5F3FF] hover:bg-[#272750]"
           >
-            Buat tim
+            Buka situs resmi lomba
+          </a>
+        )}
+
+        {linkResmiAman(lomba.postingan_resmi) && (
+          <a
+            href={linkResmiAman(lomba.postingan_resmi)!}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex h-11 items-center rounded-lg border border-[#5C5C94] px-5 text-sm font-medium text-[#F5F3FF] hover:bg-[#272750]"
+          >
+            Lihat postingan resmi
+          </a>
+        )}
+
+        {timSaya ? (
+          <Link
+            href={`#tim-${timSaya.id}`}
+            className="inline-flex h-11 items-center rounded-lg border border-[#5C5C94] px-5 text-sm font-medium text-[#F5F3FF] hover:bg-[#272750]"
+          >
+            Lihat tim kamu
           </Link>
-        )
-      )}
+        ) : (
+          bisaDaftar && user && (
+            <Link
+              href={`/lomba/${lomba.id}/buat-tim`}
+              className="inline-flex h-11 items-center rounded-lg bg-[#1F2B8F] px-5 text-sm font-medium text-[#F5F3FF] hover:bg-[#172069]"
+            >
+              Buat tim
+            </Link>
+          )
+        )}
+      </div>
 
       {lamaranSaya && (
         <p className="mt-4 text-sm text-[#B8B5D9]">
@@ -240,7 +249,7 @@ async function Detail({
                 <li key={t.id} id={`tim-${t.id}`} className="rounded-2xl border border-[#353566] bg-[#14142B] p-5">
                   <div className="flex items-center justify-between gap-4">
                     <h3 className="font-semibold">{t.name}</h3>
-                    <span className="text-xs text-[#818CE4]">{t.category}</span>
+                    <span className="text-xs text-[#818CE4]">{t.categories.join(" · ")}</span>
                   </div>
                   <p className="mt-2 flex flex-wrap items-center gap-x-2 text-sm text-[#B8B5D9]">
                     <span>Ketua: {t.leader?.display_name ?? "—"} · {t.team_members.length} / {t.slot_total} anggota</span>
@@ -248,8 +257,28 @@ async function Detail({
                     {t.status === "penuh" && <span className="rounded-md border border-[#5C5C94] px-2 py-0.5 text-xs font-medium text-[#F5F3FF]">Penuh</span>}
                     {t.status === "ditutup" && <span className="rounded-md border border-[#5C5C94] px-2 py-0.5 text-xs font-medium text-[#F5F3FF]">Ditutup</span>}
                   </p>
-                  <SlotTim terisi={t.team_members.length} total={t.slot_total} />
-
+                  <div className="mt-3 flex gap-1.5" aria-hidden="true">
+                    {Array.from({ length: t.slot_total }, (_, i) => (
+                      <span
+                        key={i}
+                        className={`h-1.5 flex-1 rounded-full ${i < t.team_members.length ? "bg-[#818CE4]" : "bg-[#272750]"}`}
+                      />
+                    ))}
+                  </div>
+                  <ul className="mt-3 flex flex-wrap gap-2" aria-label={`Anggota ${t.name}`}>
+                    {t.team_members.map((m) => (
+                      <li
+                        key={m.user_id}
+                        className="inline-flex items-center gap-2 rounded-full border border-[#353566] bg-[#1C1C3A] py-1 pl-1 pr-3 text-xs text-[#F5F3FF]"
+                      >
+                        <span className="grid h-6 w-6 place-items-center rounded-full bg-[#272750] text-[10px] font-semibold text-[#B8B5D9]" aria-hidden="true">
+                          {(m.profiles?.display_name ?? "?").slice(0, 1).toLocaleUpperCase("id-ID")}
+                        </span>
+                        {m.profiles?.display_name ?? "—"}
+                        {m.role === "ketua" && <span className="text-[#818CE4]">· ketua</span>}
+                      </li>
+                    ))}
+                  </ul>
                   {bisaDaftar && user && !adalahKetua && !adalahAnggota && t.status === "terbuka" && !lamaranSaya && (
                     <form action={lamar.bind(null, id)} className="mt-4">
                       <input type="hidden" name="team_id" value={t.id} />
@@ -326,17 +355,26 @@ async function Detail({
                           <input type="hidden" name="team_id" value={t.id} />
                           <label htmlFor={`ubah-nama-${t.id}`} className="text-sm font-medium">Nama tim (2–40 karakter)</label>
                           <input id={`ubah-nama-${t.id}`} name="name" required minLength={2} maxLength={40} defaultValue={t.name} className="h-11 rounded-lg border border-[#353566] bg-[#1C1C3A] px-3 text-sm text-[#F5F3FF]" />
-                          <label htmlFor={`ubah-kategori-${t.id}`} className="text-sm font-medium">Kategori</label>
-                          <select id={`ubah-kategori-${t.id}`} name="category" defaultValue={t.category} className="h-11 rounded-lg border border-[#353566] bg-[#1C1C3A] px-3 text-sm text-[#F5F3FF]">
-                            {["Binary Exploitation", "Cryptography", "Digital Forensics", "Web Exploitation", "Miscellaneous"].map((k) => (
-                              <option key={k} value={k}>{k}</option>
-                            ))}
+                          <fieldset className="flex flex-col gap-2">
+                            <legend className="text-sm font-medium">Kategori (pilih satu sampai lima)</legend>
+                            <div className="flex flex-wrap gap-2">
+                              {["Binary Exploitation", "Cryptography", "Digital Forensics", "Web Exploitation", "Miscellaneous"].map((k) => (
+                                <label key={k} className="flex min-h-11 cursor-pointer items-center rounded-lg border border-[#353566] px-4 text-sm has-[:checked]:border-[#818CE4] has-[:checked]:bg-[#1B267E] has-[:checked]:text-[#818CE4] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[#818CE4]">
+                                  <input type="checkbox" name="categories" value={k} className="sr-only" defaultChecked={t.categories.includes(k)} />
+                                  {k}
+                                </label>
+                              ))}
+                            </div>
+                          </fieldset>
+                          <label htmlFor={`ubah-cari-${t.id}`} className="text-sm font-medium">Cari berapa anggota lagi?</label>
+                          <select id={`ubah-cari-${t.id}`} name="cari" defaultValue={String(Math.max(0, t.slot_total - t.team_members.length))} className="h-11 rounded-lg border border-[#353566] bg-[#1C1C3A] px-3 text-sm text-[#F5F3FF]">
+                            {[0, 1, 2]
+                              .filter((c) => t.team_members.length + c >= 2 && t.team_members.length + c <= 3)
+                              .map((c) => (
+                                <option key={c} value={c}>{c === 0 ? "Tidak cari lagi (tim penuh)" : `${c} orang`}</option>
+                              ))}
                           </select>
-                          <label htmlFor={`ubah-slot-${t.id}`} className="text-sm font-medium">Jumlah slot (termasuk ketua)</label>
-                          <select id={`ubah-slot-${t.id}`} name="slot_total" defaultValue={String(t.slot_total)} className="h-11 rounded-lg border border-[#353566] bg-[#1C1C3A] px-3 text-sm text-[#F5F3FF]">
-                            <option value="2">2</option>
-                            <option value="3">3</option>
-                          </select>
+                          <p className="text-xs text-[#B8B5D9]">Dihitung dari anggota yang sudah masuk. Tim maksimal 3 orang termasuk ketua.</p>
                           <label htmlFor={`ubah-link-${t.id}`} className="text-sm font-medium">Link kontak tim (opsional, https)</label>
                           <input id={`ubah-link-${t.id}`} name="link_kontak" type="url" maxLength={300} defaultValue={t.link_kontak_tim ?? ""} className="h-11 rounded-lg border border-[#353566] bg-[#1C1C3A] px-3 text-sm text-[#F5F3FF]" />
                           <button type="submit" className="h-11 self-start rounded-lg bg-[#1F2B8F] px-5 text-sm font-medium text-[#F5F3FF] hover:bg-[#172069]">
@@ -417,6 +455,18 @@ async function Detail({
                             </button>
                           </form>
                         </details>
+                      )}
+
+                      {t.status === "ditutup" && (
+                        <form action={bukaLowongan.bind(null, id)} className="mt-8 flex flex-col gap-3 border-t border-[#353566] pt-4">
+                          <input type="hidden" name="team_id" value={t.id} />
+                          <p className="text-sm text-[#B8B5D9]">
+                            Lowongan sedang ditutup. Buka lagi kalau masih mau cari anggota.
+                          </p>
+                          <button type="submit" className="h-11 self-start rounded-lg bg-[#1F2B8F] px-5 text-sm font-medium text-[#F5F3FF] hover:bg-[#172069]">
+                            Buka lowongan
+                          </button>
+                        </form>
                       )}
 
                       <details className="mt-8 border-t border-[#353566] pt-4">
