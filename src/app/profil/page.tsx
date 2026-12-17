@@ -40,6 +40,11 @@ async function Isi({ searchParams }: { searchParams: Promise<{ tersimpan?: strin
         {tersimpan && <p role="status" className="mt-3 text-sm text-[#4ADE80]">Perubahan tersimpan.</p>}
       </div>
 
+      {/* Email dari akun BINUS: hanya tampilan. Dibuat redup supaya jelas tidak bisa diubah. */}
+      <div className="flex flex-col gap-1 rounded-lg border border-dashed border-[#353566] px-4 py-3 opacity-60">
+        <p className="break-all text-sm text-[#F5F3FF]">{user.email ?? "—"}</p>
+      </div>
+
       <FormProfil nilai={profil} />
 
       <form action={keluar} className="border-t border-[#353566] pt-6">
