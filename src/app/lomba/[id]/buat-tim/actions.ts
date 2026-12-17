@@ -5,11 +5,16 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { CATEGORIES } from "@/lib/constants";
 import { keadaanLomba } from "@/lib/lomba";
+import { ambilKategori } from "@/lib/kategori";
 
 const schema = z.object({
   name: z.string().trim().min(2, "Nama tim minimal 2 karakter.").max(40, "Nama tim maksimal 40 karakter."),
-  category: z.enum(CATEGORIES, { message: "Pilih kategori tim." }),
-  slot_total: z.coerce.number().int().min(2, "Tim minimal 2 orang.").max(3, "Tim maksimal 3 orang termasuk ketua."),
+  categories: z
+    .array(z.enum(CATEGORIES, { message: "Pilih kategori yang valid." }))
+    .min(1, "Pilih minimal satu kategori.")
+    .max(5, "Pilih paling banyak lima kategori."),
+  // Anggota yang dicari selain ketua. Slot total = ketua + yang dicari, jadi 2 sampai 3 orang.
+  cari: z.coerce.number().int().min(1, "Pilih minimal 1 anggota yang dicari.").max(2, "Tim maksimal 3 orang termasuk ketua."),
   // Opsional. Kosong disimpan sebagai null. Yang diterima hanya https.
   link_kontak: z
     .string()
@@ -26,19 +31,30 @@ const schema = z.object({
     }, "Link kontak tidak valid."),
 });
 
-export type BuatTimState = { error?: string; fieldErrors?: Record<string, string> };
+export type BuatTimState = {
+  error?: string;
+  fieldErrors?: Record<string, string>;
+  // Isian dikembalikan saat validasi gagal supaya tidak hilang.
+  nilai?: { name: string; cari: string; link_kontak: string; categories: string[] };
+};
 
 export async function buatTim(competitionId: string, _prev: BuatTimState, formData: FormData): Promise<BuatTimState> {
   const parsed = schema.safeParse({
     name: formData.get("name"),
-    category: formData.get("category"),
-    slot_total: formData.get("slot_total"),
+    categories: ambilKategori(formData),
+    cari: formData.get("cari"),
     link_kontak: formData.get("link_kontak") ?? "",
   });
   if (!parsed.success) {
     const fieldErrors: Record<string, string> = {};
     for (const issue of parsed.error.issues) fieldErrors[String(issue.path[0])] ??= issue.message;
-    return { error: "Periksa lagi isian kamu.", fieldErrors };
+    const nilai = {
+      name: String(formData.get("name") ?? ""),
+      categories: ambilKategori(formData),
+      cari: String(formData.get("cari") ?? ""),
+      link_kontak: String(formData.get("link_kontak") ?? ""),
+    };
+    return { error: "Periksa lagi isian kamu.", fieldErrors, nilai };
   }
 
   const supabase = await createClient();
@@ -61,8 +77,8 @@ export async function buatTim(competitionId: string, _prev: BuatTimState, formDa
       competition_id: competitionId,
       leader_id: user.id,
       name: parsed.data.name,
-      category: parsed.data.category,
-      slot_total: parsed.data.slot_total,
+      categories: parsed.data.categories,
+      slot_total: parsed.data.cari + 1,
       link_kontak_tim: parsed.data.link_kontak || null,
     })
     .select("id")

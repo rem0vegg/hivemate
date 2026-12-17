@@ -142,13 +142,6 @@ async function Katalog({
     return a.register_deadline.localeCompare(b.register_deadline);
   });
 
-  // Papan skor: lima lomba dengan tim terbanyak (hanya yang sudah punya tim), dari seluruh lomba, bukan hasil filter.
-  const papanSkor = semua
-    .map((l) => ({ ...l, jumlah: jumlahTim.get(l.id) ?? 0 }))
-    .filter((l) => l.jumlah > 0)
-    .sort((a, b) => b.jumlah - a.jumlah || a.register_deadline.localeCompare(b.register_deadline))
-    .slice(0, 5);
-
   const { count: belumDibaca } = await supabase
     .from("notifications")
     .select("id", { count: "exact", head: true })
@@ -252,33 +245,6 @@ async function Katalog({
         <p className="mt-6 text-sm text-[#B8B5D9]">
           {semua.length === 0 ? "Belum ada lomba yang tayang." : "Tidak ada lomba dengan filter atau pencarian ini."}
         </p>
-      )}
-
-      {papanSkor.length > 0 && (
-        <section aria-labelledby="papan-skor" className="mt-6 rounded-2xl border border-[#353566] bg-[#14142B] p-5">
-          <h2 id="papan-skor" className="text-sm font-semibold">Papan skor: lomba paling ramai</h2>
-          <ol className="mt-4 flex flex-col gap-3">
-            {papanSkor.map((l, i) => {
-              const jumlah = jumlahTim.get(l.id) ?? 0;
-              const persen = Math.round((jumlah / papanSkor[0].jumlah) * 100);
-              return (
-                <li key={l.id} className="grid grid-cols-[2rem_1fr_auto] items-center gap-3">
-                  <span className="text-lg font-semibold tabular-nums text-[#818CE4]">{i + 1}</span>
-                  <div className="min-w-0">
-                    <Link href={`/lomba/${l.id}`} className="block truncate text-sm font-medium underline-offset-4 hover:underline">{l.name}</Link>
-                    <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#272750]" aria-hidden="true">
-                      <div
-                        className="h-full rounded-full bg-[#818CE4] transition-[width] duration-500 ease-out motion-reduce:transition-none"
-                        style={{ width: `${persen}%` }}
-                      />
-                    </div>
-                  </div>
-                  <span className="text-sm tabular-nums text-[#B8B5D9]">{jumlah} tim</span>
-                </li>
-              );
-            })}
-          </ol>
-        </section>
       )}
 
       <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
