@@ -72,7 +72,7 @@ async function Isi() {
           <div className="mt-6 flex flex-col items-start gap-3 rounded-2xl border border-[#353566] bg-[#14142B] p-6">
             <p className="text-sm text-[#B8B5D9]">Belum ada lomba di arsip.</p>
             <Link href="/lomba" className={GAYA.primer}>
-              Lihat katalog lomba
+              Lihat daftar lomba
             </Link>
           </div>
         )}

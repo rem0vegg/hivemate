@@ -112,7 +112,7 @@ async function Isi({
         {daftar.length === 0 ? (
           <div className="flex flex-col items-start gap-3 rounded-2xl border border-[#353566] bg-[#14142B] p-6">
             <p className="text-sm text-[#B8B5D9]">Kamu belum pernah melamar tim.</p>
-            <Link href="/lomba" className={GAYA.primer}>Cari tim di katalog</Link>
+            <Link href="/lomba" className={GAYA.primer}>Cari tim di daftar lomba</Link>
           </div>
         ) : (
           <ul className="flex flex-col gap-3">

@@ -41,7 +41,7 @@ export default function NavAdmin({ aktif }: { aktif?: TabAdmin }) {
           className="inline-flex h-11 items-center gap-1.5 rounded-lg border border-[#5C5C94] px-3.5 text-sm font-medium text-[#F5F3FF] transition-colors hover:bg-[#272750] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#818CE4]/80"
         >
           <ArrowLeft aria-hidden="true" className="size-4" />
-          <span>Katalog</span>
+          <span>Lomba</span>
         </Link>
       </div>
     </header>

@@ -48,7 +48,7 @@ export default function FormTambah() {
           maxLength={5000}
           rows={4}
           placeholder="Tempel caption atau deskripsi lomba untuk mengisi otomatis"
-          className="rounded-lg border border-[#353566] bg-[#1C1C3A] px-3 py-2 text-sm text-[#F5F3FF] placeholder:text-[#8A88B5] focus-visible:border-[#818CE4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#818CE4]/40"
+          className="rounded-lg border border-[#6E6EA8] bg-[#1C1C3A] px-3 py-2 text-sm text-[#F5F3FF] placeholder:text-[#8A88B5] focus-visible:border-[#818CE4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#818CE4]/40"
         />
         <div className="flex flex-wrap items-center gap-3">
           <Button type="button" variant="outline" onClick={isiOtomatis} disabled={!deskripsi.trim()}>

@@ -2,9 +2,17 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { Calendar, Plus, Trophy, Users } from "lucide-react";
+import { Calendar, Flag, Plus, Trophy, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { formatTanggal, keadaanLomba, labelKeadaan, linkResmiAman, type KeadaanLomba } from "@/lib/lomba";
+import {
+  URUTAN_LOMBA,
+  formatTanggal,
+  keadaanLomba,
+  labelKeadaan,
+  linkResmiAman,
+  pembandingLomba,
+  type KeadaanLomba,
+} from "@/lib/lomba";
 import { ambilKonteksNav } from "@/lib/nav";
 import { GAYA } from "@/lib/gaya";
 import NavigasiUtama from "@/components/nav-utama";
@@ -26,7 +34,6 @@ type Lomba = {
 
 // Nilai di luar daftar ini dianggap tidak valid dan kembali ke nilai awal (STATES_LOMBA.md, bagian 6f).
 const STATUS_FILTER = ["semua", "tayang", "ditutup", "selesai"] as const;
-const URUTAN = ["terdekat", "ramai", "az"] as const;
 
 type StatusFilter = (typeof STATUS_FILTER)[number];
 
@@ -75,7 +82,7 @@ async function Katalog({
   await connection();
   const params = await searchParams;
   const status = pilih(params.status, STATUS_FILTER, "semua");
-  const urutan = pilih(params.urutkan, URUTAN, "terdekat");
+  const urutan = pilih(params.urutkan, URUTAN_LOMBA, "terdekat");
   // Pencarian: teks biasa, maksimal 80 karakter. Parameter berulang dianggap kosong.
   const q = typeof params.q === "string" ? params.q.trim().slice(0, 80) : "";
   const qKecil = q.toLocaleLowerCase("id-ID");
@@ -110,25 +117,26 @@ async function Katalog({
     }
   }
 
-  let lomba = status === "semua"
-    ? semua
-    : semua.filter((l) => keadaanLomba(l, hariIni) === KEADAAN_DARI_FILTER[status]);
+  // Pencarian dulu, supaya jumlah di tiap chip Status mengikuti kata yang dicari.
+  const cocok = qKecil
+    ? semua.filter((l) =>
+        l.name.toLocaleLowerCase("id-ID").includes(qKecil) ||
+        l.organizer.toLocaleLowerCase("id-ID").includes(qKecil),
+      )
+    : semua;
 
-  if (qKecil) {
-    lomba = lomba.filter((l) =>
-      l.name.toLocaleLowerCase("id-ID").includes(qKecil) ||
-      l.organizer.toLocaleLowerCase("id-ID").includes(qKecil),
-    );
+  const jumlahStatus: Record<StatusFilter, number> = { semua: cocok.length, tayang: 0, ditutup: 0, selesai: 0 };
+  for (const l of cocok) {
+    const k = keadaanLomba(l, hariIni);
+    if (k === "tayang") jumlahStatus.tayang += 1;
+    else if (k === "pendaftaran-ditutup") jumlahStatus.ditutup += 1;
+    else jumlahStatus.selesai += 1;
   }
 
-  lomba = [...lomba].sort((a, b) => {
-    if (urutan === "ramai") {
-      return (jumlahTim.get(b.id) ?? 0) - (jumlahTim.get(a.id) ?? 0)
-        || a.register_deadline.localeCompare(b.register_deadline);
-    }
-    if (urutan === "az") return a.name.localeCompare(b.name, "id");
-    return a.register_deadline.localeCompare(b.register_deadline);
-  });
+  const lomba = (status === "semua"
+    ? [...cocok]
+    : cocok.filter((l) => keadaanLomba(l, hariIni) === KEADAAN_DARI_FILTER[status])
+  ).sort(pembandingLomba(urutan, hariIni, jumlahTim));
 
   return (
     <>
@@ -136,7 +144,7 @@ async function Katalog({
       <main className="mx-auto w-full max-w-5xl p-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-medium uppercase tracking-[0.06em] text-[#B8B5D9]">Katalog lomba</p>
+            <p className="text-xs font-medium uppercase tracking-[0.06em] text-[#B8B5D9]">Daftar lomba</p>
             <h1 className="mt-2 text-3xl font-semibold">Pilih lomba, lalu cari tim.</h1>
           </div>
           <Link href="/usulan" className={GAYA.sekunder}>
@@ -145,7 +153,20 @@ async function Katalog({
           </Link>
         </div>
 
-        <FilterLomba key={`${q}-${status}-${urutan}`} qAwal={q} statusAwal={status} urutanAwal={urutan} />
+        <FilterLomba
+          qAwal={q}
+          statusAwal={status}
+          urutanAwal={urutan}
+          jumlah={jumlahStatus}
+        />
+
+        {!error && semua.length > 0 && (
+          <p role="status" className="mt-4 text-sm text-[#B8B5D9]">
+            {lomba.length === semua.length
+              ? `${semua.length} lomba`
+              : `Menampilkan ${lomba.length} dari ${semua.length} lomba`}
+          </p>
+        )}
 
         {error && (
           <PesanAksi teks="Lomba belum bisa dimuat. Coba muat ulang halaman." className="mt-6" />
@@ -227,6 +248,10 @@ async function Katalog({
                   <p className="flex items-center gap-2">
                     <Calendar aria-hidden="true" className="size-3.5 shrink-0 text-[#818CE4]" />
                     <span>Daftar s.d. {formatTanggal(l.register_deadline)}</span>
+                  </p>
+                  <p className="flex items-center gap-2">
+                    <Flag aria-hidden="true" className="size-3.5 shrink-0 text-[#818CE4]" />
+                    <span>Lomba {formatTanggal(l.event_date)}</span>
                   </p>
                   <p className="flex items-center gap-2">
                     <Trophy aria-hidden="true" className="size-3.5 shrink-0 text-[#818CE4]" />

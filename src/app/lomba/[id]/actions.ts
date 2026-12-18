@@ -53,14 +53,26 @@ export async function lamar(competitionId: string, formData: FormData) {
     .maybeSingle();
   if (!lomba || keadaanLomba(lomba) !== "tayang") selesai(competitionId, "tutup");
 
+  // Satu pemain satu posisi per lomba: yang sudah jadi ketua atau anggota tim tidak bisa melamar lagi.
+  const { data: tergabung } = await supabase
+    .from("team_members")
+    .select("team_id, teams!inner(competition_id)")
+    .eq("user_id", user.id)
+    .eq("teams.competition_id", competitionId)
+    .limit(1);
+  if (tergabung && tergabung.length > 0) selesai(competitionId, "sudah-punya-tim");
+
   const { error } = await supabase
     .from("team_applications")
     .insert({ team_id: teamId, competition_id: competitionId, user_id: user.id });
 
   if (error) {
     console.error("[lamar] insert gagal:", error.code, error.message);
-    // 23505 = unique violation: sudah punya lamaran aktif di lomba ini.
-    selesai(competitionId, error.code === "23505" ? "sudah-aktif" : "gagal");
+    // 23505 = unique violation: sudah punya lamaran aktif. 42501 = ditolak RLS: aturan lomba dilanggar.
+    selesai(
+      competitionId,
+      error.code === "23505" ? "sudah-aktif" : error.code === "42501" ? "tidak-bisa-melamar" : "gagal",
+    );
   }
   selesai(competitionId, "lamaran-terkirim");
 }

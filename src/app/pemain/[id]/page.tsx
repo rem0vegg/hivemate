@@ -70,7 +70,7 @@ async function Isi({
       <main className="mx-auto flex w-full max-w-md flex-col gap-6 p-6">
         <Link href={dariLomba ? `/lomba/${dariLomba}` : "/lomba"} className={`self-start ${GAYA.tautan}`}>
           <ArrowLeft aria-hidden="true" className="size-4" />
-          <span>{dariLomba ? "Kembali ke lomba" : "Kembali ke katalog"}</span>
+          <span>{dariLomba ? "Kembali ke lomba" : "Kembali ke daftar lomba"}</span>
         </Link>
 
         <div className="flex items-center gap-4">

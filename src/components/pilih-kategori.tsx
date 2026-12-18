@@ -1,3 +1,4 @@
+import { Check } from "lucide-react";
 import { CATEGORIES } from "@/lib/constants";
 import { MAKS_KATEGORI_TIM } from "@/lib/kategori";
 
@@ -21,7 +22,7 @@ export default function PilihKategori({
         {CATEGORIES.map((c) => (
           <label
             key={c}
-            className="flex min-h-11 cursor-pointer items-center rounded-lg border border-[#353566] bg-[#1C1C3A]/50 px-4 text-sm transition-colors hover:border-[#5C5C94] has-[:checked]:border-[#818CE4] has-[:checked]:bg-[#1B267E] has-[:checked]:text-[#F5F3FF] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#818CE4]/80"
+            className="group flex min-h-11 cursor-pointer items-center rounded-lg border border-[#6E6EA8] bg-[#1C1C3A]/50 px-4 text-sm transition-colors hover:border-[#A5A5D8] has-[:checked]:border-[#818CE4] has-[:checked]:bg-[#1B267E] has-[:checked]:text-[#F5F3FF] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#818CE4]/80"
           >
             <input
               type="checkbox"
@@ -31,6 +32,7 @@ export default function PilihKategori({
               defaultChecked={terpilih.includes(c)}
               aria-invalid={!!galat}
             />
+            <Check aria-hidden="true" className="mr-1.5 hidden size-4 shrink-0 group-has-[:checked]:block" />
             {c}
           </label>
         ))}

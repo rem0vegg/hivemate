@@ -67,7 +67,7 @@ async function Isi() {
 
         {!error && daftar.length === 0 ? (
           <div className="flex flex-col items-start gap-3 rounded-2xl border border-[#353566] bg-[#14142B] p-6">
-            <p className="text-sm text-[#B8B5D9]">Belum ada lomba di katalog.</p>
+            <p className="text-sm text-[#B8B5D9]">Belum ada lomba.</p>
             <Link href="/admin/lomba/tambah" className={GAYA.primer}>
               Tambah lomba pertama
             </Link>

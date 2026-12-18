@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
-import { ArrowLeft, Calendar, ChevronDown, ExternalLink, Pencil, Plus, Trophy } from "lucide-react";
+import { ArrowLeft, Calendar, Check, ChevronDown, ExternalLink, Pencil, Plus, Trophy } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { formatTanggal, keadaanLomba, labelKeadaan, linkResmiAman, type KeadaanLomba } from "@/lib/lomba";
 import { BUCKET_FOTO, MASA_BERLAKU_URL } from "@/lib/foto";
@@ -65,6 +65,8 @@ const PESAN: Record<string, string> = {
   "tim-diubah": "Perubahan tim tersimpan.",
   // Gagal, dengan penyebab dan langkah berikutnya
   "sudah-aktif": "Kamu sudah punya lamaran aktif di lomba ini. Batalkan dulu kalau mau melamar tim lain.",
+  "sudah-punya-tim": "Kamu sudah tergabung di sebuah tim di lomba ini, jadi tidak bisa melamar tim lain. Keluar dari timmu dulu kalau mau pindah.",
+  "tidak-bisa-melamar": "Lamaran tidak bisa dikirim. Kamu mungkin sudah punya tim atau lamaran aktif di lomba ini. Muat ulang halaman untuk melihat statusmu.",
   "tim-penuh": "Tim ini sudah penuh.",
   "tim-tutup": "Tim ini tidak menerima anggota baru.",
   "tim-ditangguhkan": "Tim ini sedang ditangguhkan admin.",
@@ -161,9 +163,9 @@ async function Detail({
   if (!lomba) notFound();
   const keadaan = keadaanLomba(lomba);
 
-  // Tim yang ditangguhkan admin hanya terlihat oleh ketuanya (STATES_LOMBA.md, bagian 4).
+  // Tim yang ditangguhkan admin hanya terlihat oleh ketuanya dan admin (STATES_LOMBA.md, bagian 4).
   const daftarTim = ((tim ?? []) as unknown as Tim[]).filter(
-    (t) => t.status !== "ditangguhkan" || t.leader_id === user?.id,
+    (t) => t.status !== "ditangguhkan" || t.leader_id === user?.id || nav.adalahAdmin,
   );
   const timTersaring = kategoriFilter
     ? daftarTim.filter((t) => t.categories.includes(kategoriFilter))
@@ -206,8 +208,10 @@ async function Detail({
 
   const bisaDaftar = keadaan === "tayang";
   const pesanTeks = pesan ? PESAN[pesan] : null;
-  // Ketua yang sudah punya tim di lomba ini tidak bisa membuat tim baru (STATES_LOMBA.md, bagian 4).
-  const timSaya = daftarTim.find((t) => t.leader_id === user?.id);
+  // Satu pemain satu posisi per lomba (STATES_LOMBA.md, bagian 4 dan 5): ketua, anggota, atau pelamar yang
+  // menunggu tidak bisa membuat tim baru, dan yang sudah punya tim tidak bisa melamar tim lain.
+  const timDiikuti = user ? daftarTim.find((t) => t.team_members.some((m) => m.user_id === user.id)) : undefined;
+  const sudahPunyaPosisi = Boolean(timDiikuti || lamaranSaya);
 
   return (
     <>
@@ -215,7 +219,7 @@ async function Detail({
       <main className="mx-auto w-full max-w-3xl p-6">
         <Link href="/lomba" className={GAYA.tautan}>
           <ArrowLeft aria-hidden="true" className="size-4" />
-          <span>Kembali ke katalog</span>
+          <span>Kembali ke daftar lomba</span>
         </Link>
 
         <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -291,12 +295,12 @@ async function Detail({
             </a>
           )}
 
-          {timSaya ? (
-            <Link href={`#tim-${timSaya.id}`} className={GAYA.sekunder}>
+          {timDiikuti ? (
+            <Link href={`/lomba/${lomba.id}#tim-${timDiikuti.id}`} className={GAYA.sekunder}>
               Lihat tim kamu
             </Link>
           ) : (
-            bisaDaftar && user && (
+            bisaDaftar && user && !sudahPunyaPosisi && (
               <Link href={`/lomba/${lomba.id}/buat-tim`} className={GAYA.primer}>
                 <Plus aria-hidden="true" className="size-4" />
                 <span>Buat tim</span>
@@ -316,7 +320,7 @@ async function Detail({
           <p className="mt-4 text-sm text-[#B8B5D9]">
             {lamaranSaya.status === "diterima"
               ? "Kamu sudah jadi anggota tim di lomba ini."
-              : "Kamu punya lamaran yang menunggu di lomba ini."}
+              : "Kamu punya lamaran yang menunggu di lomba ini. Batalkan dulu lamaran itu kalau mau membuat tim sendiri."}
           </p>
         )}
 
@@ -336,9 +340,10 @@ async function Detail({
                 className={`inline-flex min-h-11 items-center rounded-lg border px-3.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#818CE4]/80 ${
                   !kategoriFilter
                     ? "border-[#818CE4] bg-[#1B267E] text-[#F5F3FF]"
-                    : "border-[#353566] bg-[#1C1C3A]/50 text-[#B8B5D9] hover:border-[#5C5C94] hover:text-[#F5F3FF]"
+                    : "border-[#6E6EA8] bg-[#1C1C3A]/50 text-[#B8B5D9] hover:border-[#A5A5D8] hover:text-[#F5F3FF]"
                 }`}
               >
+                {!kategoriFilter && <Check aria-hidden="true" className="mr-1.5 size-4" />}
                 Semua kategori
               </Link>
               {CATEGORIES.map((kat) => {
@@ -351,9 +356,10 @@ async function Detail({
                     className={`inline-flex min-h-11 items-center rounded-lg border px-3.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#818CE4]/80 ${
                       aktif
                         ? "border-[#818CE4] bg-[#1B267E] text-[#F5F3FF]"
-                        : "border-[#353566] bg-[#1C1C3A]/50 text-[#B8B5D9] hover:border-[#5C5C94] hover:text-[#F5F3FF]"
+                        : "border-[#6E6EA8] bg-[#1C1C3A]/50 text-[#B8B5D9] hover:border-[#A5A5D8] hover:text-[#F5F3FF]"
                     }`}
                   >
+                    {aktif && <Check aria-hidden="true" className="mr-1.5 size-4" />}
                     {kat}
                   </Link>
                 );
@@ -364,7 +370,7 @@ async function Detail({
           {daftarTim.length === 0 ? (
             <div className="mt-4 flex flex-col items-start gap-3 rounded-2xl border border-[#353566] bg-[#14142B] p-6">
               <p className="text-sm text-[#B8B5D9]">Belum ada tim di lomba ini.</p>
-              {bisaDaftar && user && !timSaya && (
+              {bisaDaftar && user && !sudahPunyaPosisi && (
                 <Link href={`/lomba/${lomba.id}/buat-tim`} className={GAYA.primer}>
                   Jadilah ketua pertama
                 </Link>
@@ -447,7 +453,7 @@ async function Detail({
                       })}
                     </ul>
 
-                    {bisaDaftar && user && !adalahKetua && !adalahAnggota && t.status === "terbuka" && !lamaranSaya && (
+                    {bisaDaftar && user && !adalahKetua && !adalahAnggota && !timDiikuti && t.status === "terbuka" && !lamaranSaya && (
                       <form action={lamar.bind(null, id)} className="mt-4">
                         <input type="hidden" name="team_id" value={t.id} />
                         <TombolAksi className={GAYA.primer} teksPending="Mengirim lamaran...">
@@ -456,7 +462,13 @@ async function Detail({
                       </form>
                     )}
 
-                    {bisaDaftar && user && !adalahKetua && !adalahAnggota && t.status !== "terbuka" && !lamaranSaya && (
+                    {bisaDaftar && user && timDiikuti && !adalahKetua && !adalahAnggota && t.status === "terbuka" && (
+                      <p className="mt-4 text-xs text-[#B8B5D9]">
+                        Kamu sudah tergabung di tim lain di lomba ini, jadi tidak bisa melamar ke sini.
+                      </p>
+                    )}
+
+                    {bisaDaftar && user && !adalahKetua && !adalahAnggota && !timDiikuti && t.status !== "terbuka" && !lamaranSaya && (
                       <p className="mt-4 text-xs text-[#B8B5D9]">
                         {t.status === "penuh"
                           ? "Semua slot sudah terisi. Tim ini tidak menerima lamaran baru."
