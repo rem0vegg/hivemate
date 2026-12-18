@@ -57,6 +57,10 @@ export async function tambahLomba(_prev: TambahState, formData: FormData): Promi
     return { error: "Kualifikasi maksimal 1000 karakter.", nilai };
   }
 
+  if (!nilai.event_date || !nilai.register_deadline) {
+    return { error: "Isi tanggal lomba dan deadline pendaftaran.", nilai };
+  }
+
   const { data, error } = await supabase.rpc("tambah_lomba", {
     p_name: nilai.name,
     p_organizer: nilai.organizer,
@@ -75,6 +79,9 @@ export async function tambahLomba(_prev: TambahState, formData: FormData): Promi
     };
   }
 
+  // Lomba sudah dibuat di langkah di atas. Kalau bagian lanjutan gagal, admin dibawa ke halaman Ubah
+  // dengan peringatan, bukan ke halaman lomba seolah semuanya tersimpan.
+  let sebagian = false;
   if (nilai.poster_url.trim() || nilai.jadwal.trim() || nilai.kualifikasi.trim()) {
     const { error: errUbah } = await supabase.rpc("admin_ubah_lomba", {
       p_id: data,
@@ -88,7 +95,10 @@ export async function tambahLomba(_prev: TambahState, formData: FormData): Promi
       p_kualifikasi: nilai.kualifikasi,
       p_poster_url: nilai.poster_url,
     });
-    if (errUbah) console.error("[admin-tambah-lomba] simpan opsional gagal:", errUbah.code, errUbah.message);
+    if (errUbah) {
+      sebagian = true;
+      console.error("[admin-tambah-lomba] simpan opsional gagal:", errUbah.code, errUbah.message);
+    }
   }
 
   if (nilai.postingan_resmi.trim()) {
@@ -96,10 +106,14 @@ export async function tambahLomba(_prev: TambahState, formData: FormData): Promi
       p_id: data,
       p_url: nilai.postingan_resmi,
     });
-    if (errPost) console.error("[admin-tambah-lomba] simpan postingan gagal:", errPost.code, errPost.message);
+    if (errPost) {
+      sebagian = true;
+      console.error("[admin-tambah-lomba] simpan postingan gagal:", errPost.code, errPost.message);
+    }
   }
 
   revalidatePath("/lomba");
   revalidatePath("/admin/lomba");
+  if (sebagian) redirect(`/admin/lomba/${data}?pesan=sebagian`);
   redirect(`/lomba/${data}`);
 }

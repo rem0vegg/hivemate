@@ -31,7 +31,7 @@ async function Isi() {
         <div>
           <p className="text-xs font-medium uppercase tracking-[0.06em] text-[#B8B5D9]">Admin</p>
           <h1 className="mt-2 text-3xl font-semibold">Tambah lomba</h1>
-          <p className="mt-2 text-sm text-[#B8B5D9]">Lomba langsung tayang di katalog.</p>
+          <p className="mt-2 text-sm text-[#B8B5D9]">Lomba langsung tayang di daftar lomba.</p>
         </div>
 
         <div className="max-w-2xl rounded-2xl border border-[#353566] bg-[#14142B] p-6">

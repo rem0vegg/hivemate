@@ -48,6 +48,7 @@ async function Isi({
   await connection();
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const tersimpan = sp.pesan === "tersimpan";
+  const sebagian = sp.pesan === "sebagian";
 
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -75,7 +76,7 @@ async function Isi({
             <span>Kembali ke daftar lomba</span>
           </Link>
           <Link href={`/lomba/${l.id}`} className={GAYA.sekunder}>
-            <span>Lihat di katalog</span>
+            <span>Lihat di daftar lomba</span>
             <ExternalLink aria-hidden="true" className="size-4" />
           </Link>
         </div>
@@ -86,6 +87,9 @@ async function Isi({
         </div>
 
         {tersimpan && <PesanAksi teks="Perubahan lomba tersimpan." sukses />}
+        {sebagian && (
+          <PesanAksi teks="Lomba sudah dibuat, tetapi sebagian isian (poster, jadwal, kualifikasi, atau postingan resmi) belum tersimpan. Periksa isian di bawah, lengkapi, lalu simpan." />
+        )}
 
         <div className="max-w-2xl rounded-2xl border border-[#353566] bg-[#14142B] p-6">
           <FormUbahLomba

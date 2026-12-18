@@ -11,7 +11,10 @@ function selesai(kode: string): never {
 }
 
 function kodeGalat(message: string | undefined): string {
-  return (message ?? "").includes("tidak menunggu") ? "sudah-ditinjau" : "gagal";
+  const m = message ?? "";
+  if (m.includes("tidak menunggu")) return "sudah-ditinjau";
+  if (m.includes("tidak sedang ditangguhkan")) return "bukan-ditangguhkan";
+  return "gagal";
 }
 
 export async function tangguhkanTim(formData: FormData) {
@@ -27,6 +30,18 @@ export async function tangguhkanTim(formData: FormData) {
     selesai(kodeGalat(error.message));
   }
   selesai("ditangguhkan");
+}
+
+// Mencabut penangguhan: tim tampil lagi di daftar lomba dan ketua mendapat notifikasi.
+export async function pulihkanTim(formData: FormData) {
+  const id = String(formData.get("id") ?? "");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("pulihkan_tim", { p_team_id: id });
+  if (error) {
+    console.error("[admin] pulihkan gagal:", error.code, error.message);
+    selesai(kodeGalat(error.message));
+  }
+  selesai("dipulihkan");
 }
 
 export async function abaikanLaporan(formData: FormData) {

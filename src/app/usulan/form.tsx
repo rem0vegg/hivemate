@@ -51,9 +51,14 @@ export default function FormUsulan() {
     const f = formRef.current;
     if (!f) return;
     const hasil = parseUsulan(deskripsi);
+    let terisi = 0;
     const isi = (nama: string, nilai?: string) => {
       const el = f.elements.namedItem(nama);
-      if (nilai && el instanceof HTMLInputElement) el.value = nilai;
+      // Hanya isian yang masih kosong. Yang sudah diketik user tidak boleh tertimpa.
+      if (nilai && el instanceof HTMLInputElement && el.value.trim() === "") {
+        el.value = nilai;
+        terisi += 1;
+      }
     };
     isi("name", hasil.name);
     isi("organizer", hasil.organizer);
@@ -61,11 +66,13 @@ export default function FormUsulan() {
     isi("register_deadline", hasil.register_deadline);
     isi("postingan_resmi", hasil.postingan_resmi);
     cekWajib();
-    const jumlah = Object.keys(hasil).length;
+    const dibaca = Object.keys(hasil).length;
     setRingkasan(
-      jumlah > 0
-        ? `${jumlah} isian diisi dari deskripsi. Periksa lagi sebelum mengirim.`
-        : "Tidak ada info yang bisa dibaca dari deskripsi. Isi manual.",
+      terisi > 0
+        ? `${terisi} isian kosong diisi dari deskripsi. Isian yang sudah kamu tulis tidak diubah. Periksa lagi sebelum mengirim.`
+        : dibaca > 0
+          ? "Isian yang bisa dibaca dari deskripsi sudah terisi, jadi tidak ada yang diubah."
+          : "Tidak ada info yang bisa dibaca dari deskripsi. Isi manual.",
     );
   }
 
@@ -81,7 +88,7 @@ export default function FormUsulan() {
           maxLength={5000}
           rows={4}
           placeholder="Tempel caption atau deskripsi lomba di sini"
-          className="rounded-lg border border-[#353566] bg-[#1C1C3A] px-3 py-2 text-sm text-[#F5F3FF] placeholder:text-[#8A88B5] focus-visible:border-[#818CE4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#818CE4]/40"
+          className="rounded-lg border border-[#6E6EA8] bg-[#1C1C3A] px-3 py-2 text-sm text-[#F5F3FF] placeholder:text-[#8A88B5] focus-visible:border-[#818CE4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#818CE4]/40"
         />
         <div className="flex flex-wrap items-center gap-3">
           <Button

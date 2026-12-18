@@ -21,7 +21,7 @@ export default function ProfilPage({
   searchParams: Promise<{ tersimpan?: string; foto?: string }>;
 }) {
   return (
-    <Suspense fallback={<KerangkaHalaman lebar="max-w-md" kartu={2} kolom={1} label="Memuat profil..." />}>
+    <Suspense fallback={<KerangkaHalaman lebar="max-w-5xl" kartu={2} kolom={2} label="Memuat profil..." />}>
       <Isi searchParams={searchParams} />
     </Suspense>
   );
@@ -58,8 +58,8 @@ async function Isi({ searchParams }: { searchParams: Promise<{ tersimpan?: strin
 
   return (
     <>
-      <NavigasiUtama aktif="profil" belumDibaca={nav.belumDibaca} adalahAdmin={nav.adalahAdmin} lebar="max-w-md" />
-      <main className="mx-auto flex w-full max-w-md flex-col gap-6 p-6">
+      <NavigasiUtama aktif="profil" belumDibaca={nav.belumDibaca} adalahAdmin={nav.adalahAdmin} lebar="max-w-5xl" />
+      <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6">
         <div>
           <p className="text-xs font-medium uppercase tracking-[0.06em] text-[#B8B5D9]">Profil</p>
           <h1 className="mt-2 text-3xl font-semibold">Profil kamu</h1>
@@ -67,29 +67,37 @@ async function Isi({ searchParams }: { searchParams: Promise<{ tersimpan?: strin
 
         <PesanAksi teks={pesanTeks} sukses={Boolean(tersimpan) || foto === "dihapus"} />
 
-        {/* Email dari akun BINUS: hanya tampilan, tidak bisa diubah. Labelnya menyebut siapa yang bisa melihatnya. */}
-        <div className="flex flex-col gap-1 rounded-xl border border-dashed border-[#5C5C94] px-4 py-3">
-          <p className="text-xs text-[#B8B5D9]">
-            Email BINUS · tidak bisa diubah · terlihat oleh pengguna lain yang sudah masuk
-          </p>
-          <p className="break-all text-sm text-[#F5F3FF]">{user.email ?? "—"}</p>
-        </div>
+        {/* Desktop: foto dan akun di kiri, form di kanan. Di bawah lg semuanya menumpuk satu kolom. */}
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start">
+          <div className="flex flex-col gap-6">
+            {/* Email dari akun BINUS: hanya tampilan, tidak bisa diubah. Labelnya menyebut siapa yang bisa melihatnya. */}
+            <div className="flex flex-col gap-1 rounded-xl border border-dashed border-[#5C5C94] px-4 py-3">
+              <p className="text-xs text-[#B8B5D9]">
+                Email BINUS · tidak bisa diubah · terlihat oleh pengguna lain yang sudah masuk
+              </p>
+              <p className="break-all text-sm text-[#F5F3FF]">{user.email ?? "—"}</p>
+            </div>
 
-        <FormFoto fotoUrl={fotoUrl} />
+            <FormFoto fotoUrl={fotoUrl} />
 
-        <FormProfil nilai={profil} tahunIni={tahunSekarangWib()} />
+            <div className="border-t border-[#353566] pt-6">
+              <KonfirmasiAksi label="Keluar">
+                <p className="text-sm text-[#B8B5D9]">
+                  Untuk masuk lagi nanti, kamu perlu meminta kode verifikasi baru lewat email BINUS.
+                </p>
+                <form action={keluar}>
+                  <TombolAksi className={GAYA.sekunder} teksPending="Keluar...">
+                    Ya, keluar
+                  </TombolAksi>
+                </form>
+              </KonfirmasiAksi>
+            </div>
+          </div>
 
-        <div className="border-t border-[#353566] pt-6">
-          <KonfirmasiAksi label="Keluar">
-            <p className="text-sm text-[#B8B5D9]">
-              Untuk masuk lagi nanti, kamu perlu meminta kode verifikasi baru lewat email BINUS.
-            </p>
-            <form action={keluar}>
-              <TombolAksi className={GAYA.sekunder} teksPending="Keluar...">
-                Ya, keluar
-              </TombolAksi>
-            </form>
-          </KonfirmasiAksi>
+          <section aria-labelledby="judul-data-profil" className="rounded-2xl border border-[#353566] bg-[#14142B] p-5 sm:p-6">
+            <h2 id="judul-data-profil" className="mb-5 text-lg font-semibold">Data profil</h2>
+            <FormProfil nilai={profil} tahunIni={tahunSekarangWib()} />
+          </section>
         </div>
       </main>
     </>

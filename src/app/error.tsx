@@ -15,7 +15,7 @@ export default function GlobalPageError({
         <p className="text-xs font-medium uppercase tracking-[0.06em] text-[#FF8FA3]">Kendala memuat</p>
         <h1 className="mt-2 text-3xl font-semibold text-[#F5F3FF]">Terjadi kendala</h1>
         <p className="mt-2 text-sm text-[#B8B5D9]">
-          Halaman belum bisa dimuat saat ini. Coba muat ulang atau kembali ke katalog.
+          Halaman belum bisa dimuat saat ini. Coba muat ulang atau kembali ke daftar lomba.
         </p>
       </div>
       <div className="flex flex-wrap gap-3">
@@ -23,7 +23,7 @@ export default function GlobalPageError({
           Coba lagi
         </button>
         <Link href="/lomba" className={GAYA.sekunder}>
-          Kembali ke katalog
+          Kembali ke daftar lomba
         </Link>
       </div>
     </main>

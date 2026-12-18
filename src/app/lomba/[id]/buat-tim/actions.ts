@@ -71,6 +71,29 @@ export async function buatTim(competitionId: string, _prev: BuatTimState, formDa
     return { error: "Pendaftaran untuk lomba ini sudah ditutup.", nilai };
   }
 
+  // Satu pemain satu posisi per lomba: anggota tim lain atau pelamar yang menunggu tidak bisa membuat tim.
+  const [{ data: tergabung }, { data: lamaranAktif }] = await Promise.all([
+    supabase
+      .from("team_members")
+      .select("team_id, teams!inner(competition_id)")
+      .eq("user_id", user.id)
+      .eq("teams.competition_id", competitionId)
+      .limit(1),
+    supabase
+      .from("team_applications")
+      .select("id")
+      .eq("competition_id", competitionId)
+      .eq("user_id", user.id)
+      .eq("status", "menunggu")
+      .limit(1),
+  ]);
+  if (tergabung && tergabung.length > 0) {
+    return { error: "Kamu sudah tergabung di sebuah tim di lomba ini. Keluar dari tim itu dulu kalau mau membuat tim baru.", nilai };
+  }
+  if (lamaranAktif && lamaranAktif.length > 0) {
+    return { error: "Kamu masih punya lamaran yang menunggu di lomba ini. Batalkan lamaran itu dulu kalau mau membuat tim baru.", nilai };
+  }
+
   const { data: team, error: errTeam } = await supabase
     .from("teams")
     .insert({
@@ -87,6 +110,10 @@ export async function buatTim(competitionId: string, _prev: BuatTimState, formDa
   if (errTeam || !team) {
     // Kode 23505 = unique violation: user sudah jadi ketua di lomba ini.
     if (errTeam?.code === "23505") return { error: "Kamu sudah menjadi ketua tim di lomba ini.", nilai };
+    // 42501 = ditolak RLS: kamu sudah punya posisi di lomba ini atau pendaftaran sudah ditutup.
+    if (errTeam?.code === "42501") {
+      return { error: "Tim tidak bisa dibuat. Kamu mungkin sudah punya tim atau lamaran aktif di lomba ini, atau pendaftaran sudah ditutup.", nilai };
+    }
     console.error("[buat-tim] insert team gagal:", errTeam?.code, errTeam?.message);
     return { error: "Tim belum bisa dibuat. Coba lagi sebentar.", nilai };
   }

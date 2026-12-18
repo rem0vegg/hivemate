@@ -14,7 +14,7 @@ import TeksBerhitung from "@/components/teks-berhitung";
 import { GAYA } from "@/lib/gaya";
 
 const PESAN: Record<string, string> = {
-  disetujui: "Usulan disetujui dan sudah tayang di katalog.",
+  disetujui: "Usulan disetujui dan sudah tayang di daftar lomba.",
   ditolak: "Usulan ditolak. Pengusul bisa melihat alasannya di halaman Usulan.",
   "sudah-ditinjau": "Usulan ini sudah ditinjau. Daftar sudah diperbarui.",
   "alasan-pendek": "Alasan penolakan minimal 5 karakter.",

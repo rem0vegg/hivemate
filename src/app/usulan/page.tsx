@@ -80,7 +80,7 @@ async function Isi({ searchParams }: { searchParams: Promise<{ terkirim?: string
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#353566] bg-[#14142B] px-5 py-4">
             <div>
               <h2 className="text-lg font-semibold">Usulkan lomba baru</h2>
-              <p className="mt-1 text-sm text-[#B8B5D9]">Admin meninjau usulan sebelum lomba tayang di katalog.</p>
+              <p className="mt-1 text-sm text-[#B8B5D9]">Admin meninjau usulan sebelum lomba tayang di daftar lomba.</p>
             </div>
             <LencanaStatus jenis={kuotaPenuh ? "bahaya" : "netral"}>
               Kuota bulan ini: {terpakaiBulanIni} / 3 terpakai
