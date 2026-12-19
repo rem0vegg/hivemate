@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, Calendar, Clock, Trophy, Users } from "lucide-react";
+import { ArrowRight, Calendar, Clock, Flag, Trophy, Users } from "lucide-react";
 import { formatTanggal, linkResmiAman, sisaHari, type KeadaanLomba } from "@/lib/lomba";
 import LencanaStatus, { type JenisStatus } from "@/components/lencana-status";
 
@@ -236,6 +236,12 @@ export default function KartuLomba({
           <Calendar aria-hidden="true" className="size-3.5 shrink-0 text-accent-link" />
           <span className="min-w-0 truncate">{labelTanggal}</span>
         </p>
+        {mode !== "arsip" && keadaan !== "selesai" && (
+          <p className="flex min-w-0 items-center gap-2">
+            <Flag aria-hidden="true" className="size-3.5 shrink-0 text-accent-link" />
+            <span className="min-w-0 truncate">Lomba {formatTanggal(lomba.event_date)}</span>
+          </p>
+        )}
         <p className="flex min-w-0 items-center gap-2">
           <Trophy aria-hidden="true" className="size-3.5 shrink-0 text-accent-link" />
           <span className="min-w-0 truncate">{lomba.prize_pool ?? "Prize pool belum diumumkan"}</span>

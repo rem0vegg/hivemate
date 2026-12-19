@@ -88,7 +88,7 @@ async function Isi({
         <nav aria-label="Navigasi halaman profil" className="flex flex-wrap items-center justify-between gap-3">
           <Link href={dariLomba ? `/lomba/${dariLomba}` : "/lomba"} className={GAYA.tautan}>
             <ArrowLeft aria-hidden="true" className="size-4 shrink-0" />
-            <span>{dariLomba ? "Kembali ke lomba" : "Kembali ke katalog"}</span>
+            <span>{dariLomba ? "Kembali ke lomba" : "Kembali ke daftar lomba"}</span>
           </Link>
 
           {adalahProfilSaya && (

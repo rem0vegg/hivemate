@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   ArrowDown,
   Calendar,
+  Check,
   ChevronRight,
   Clock,
   ExternalLink,
@@ -83,6 +84,8 @@ const PESAN: Record<string, string> = {
   "tim-diubah": "Perubahan tim tersimpan.",
   // Gagal, dengan penyebab dan langkah berikutnya
   "sudah-aktif": "Kamu sudah punya lamaran aktif di lomba ini. Batalkan dulu kalau mau melamar tim lain.",
+  "sudah-punya-tim": "Kamu sudah tergabung di sebuah tim di lomba ini, jadi tidak bisa melamar tim lain. Keluar dari timmu dulu kalau mau pindah.",
+  "tidak-bisa-melamar": "Lamaran tidak bisa dikirim. Kamu mungkin sudah punya tim atau lamaran aktif di lomba ini. Muat ulang halaman untuk melihat statusmu.",
   "tim-penuh": "Tim ini sudah penuh.",
   "tim-tutup": "Tim ini tidak menerima anggota baru.",
   "tim-ditangguhkan": "Tim ini sedang ditangguhkan admin.",
@@ -197,9 +200,9 @@ async function Detail({
   const linkResmi = linkResmiAman(lomba.link_resmi);
   const postinganResmi = linkResmiAman(lomba.postingan_resmi);
 
-  // Tim yang ditangguhkan admin hanya terlihat oleh ketuanya (STATES_LOMBA.md, bagian 4).
+  // Tim yang ditangguhkan admin hanya terlihat oleh ketuanya dan admin (STATES_LOMBA.md, bagian 4).
   const daftarTim = ((tim ?? []) as unknown as Tim[]).filter(
-    (t) => t.status !== "ditangguhkan" || t.leader_id === user?.id,
+    (t) => t.status !== "ditangguhkan" || t.leader_id === user?.id || nav.adalahAdmin,
   );
   const timTersaring = kategoriFilter
     ? daftarTim.filter((t) => t.categories.includes(kategoriFilter))
@@ -255,8 +258,11 @@ async function Detail({
 
   const bisaDaftar = keadaan === "tayang";
   const pesanTeks = pesan ? PESAN[pesan] : null;
-  // Ketua yang sudah punya tim di lomba ini tidak bisa membuat tim baru (STATES_LOMBA.md, bagian 4).
+  // Satu pemain satu posisi per lomba (STATES_LOMBA.md, bagian 4 dan 5): ketua, anggota, atau pelamar yang
+  // menunggu tidak bisa membuat tim baru, dan yang sudah punya tim tidak bisa melamar tim lain.
   const timSaya = daftarTim.find((t) => t.leader_id === user?.id);
+  const timDiikuti = user ? daftarTim.find((t) => t.team_members.some((m) => m.user_id === user.id)) : undefined;
+  const sudahPunyaPosisi = Boolean(timDiikuti || lamaranSaya);
   const timAnggotaSaya =
     user && !timSaya
       ? (daftarTim.find(
@@ -315,7 +321,7 @@ async function Detail({
         label: "Lamaran menunggu",
         jenis: "peringatan",
         namaTim: timLamaranSaya?.name ?? "Tim yang kamu lamar",
-        catatan: "Menunggu keputusan ketua tim.",
+        catatan: "Menunggu keputusan ketua tim. Batalkan lamaran dulu kalau mau membuat tim sendiri.",
         href: buatHref(lamaranSaya.team_id),
       };
     }
@@ -330,7 +336,7 @@ async function Detail({
     ? lomba.kualifikasi.split("\n").filter((b: string) => b.trim())
     : [];
   const adaInfoTambahan = barisJadwal.length > 0 || barisKualifikasi.length > 0;
-  const tampilBuatTim = !timSaya && bisaDaftar && !!user;
+  const tampilBuatTim = !sudahPunyaPosisi && bisaDaftar && !!user;
   const adaBarisAksiHero = tampilBuatTim || !!linkResmi || !!postinganResmi;
 
   return (
@@ -342,7 +348,7 @@ async function Detail({
             href="/lomba"
             className="inline-flex min-h-11 shrink-0 items-center rounded text-accent-link underline decoration-accent-link/50 underline-offset-4 transition-colors hover:decoration-accent-link focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-link/80"
           >
-            Katalog
+            Lomba
           </Link>
           <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
           <span aria-current="page" className="min-w-0 truncate font-medium text-foreground">
@@ -567,9 +573,10 @@ async function Detail({
                 className={`inline-flex min-h-11 items-center rounded-lg border px-3.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-link/80 ${
                   !kategoriFilter
                     ? "border-accent-link bg-chip-active text-foreground"
-                    : "border-border bg-secondary/50 text-muted-foreground hover:border-ring hover:text-foreground"
+                    : "border-[#6E6EA8] bg-secondary/50 text-muted-foreground hover:border-[#A5A5D8] hover:text-foreground"
                 }`}
               >
+                {!kategoriFilter && <Check aria-hidden="true" className="mr-1.5 size-4" />}
                 Semua kategori ({daftarTim.length})
               </Link>
               {CATEGORIES.map((kat) => {
@@ -587,9 +594,10 @@ async function Detail({
                         ? "border-accent-link bg-chip-active text-foreground"
                         : kosong
                           ? "border-border/50 bg-secondary/20 text-muted-foreground/50 hover:border-border hover:text-muted-foreground"
-                          : "border-border bg-secondary/50 text-muted-foreground hover:border-ring hover:text-foreground"
+                          : "border-[#6E6EA8] bg-secondary/50 text-muted-foreground hover:border-[#A5A5D8] hover:text-foreground"
                     }`}
                   >
+                    {aktif && <Check aria-hidden="true" className="mr-1.5 size-4" />}
                     <span>
                       {kat}{" "}
                       <span className="tabular-nums">({jumlah})</span>
@@ -603,7 +611,7 @@ async function Detail({
           {daftarTim.length === 0 ? (
             <div className="mt-4 flex flex-col items-start gap-3 rounded-2xl border border-border bg-card p-6">
               <p className="text-sm text-muted-foreground">Belum ada tim di lomba ini.</p>
-              {bisaDaftar && user && !timSaya && (
+              {bisaDaftar && user && !sudahPunyaPosisi && (
                 <Link href={`/lomba/${lomba.id}/buat-tim`} className={GAYA.primer}>
                   Jadilah ketua pertama
                 </Link>
@@ -626,16 +634,24 @@ async function Detail({
                 const pelamarTim = daftarPelamar.filter((p) => p.team_id === t.id);
 
                 const bisaLamar =
-                  bisaDaftar && user && !adalahKetua && !adalahAnggota && t.status === "terbuka" && !lamaranSaya;
+                  bisaDaftar && user && !adalahKetua && !adalahAnggota && !timDiikuti && t.status === "terbuka" && !lamaranSaya;
+                const tampilSudahPunyaTimInfo =
+                  bisaDaftar && user && Boolean(timDiikuti) && !adalahKetua && !adalahAnggota && t.status === "terbuka";
                 const tampilTutupInfo =
-                  bisaDaftar && user && !adalahKetua && !adalahAnggota && t.status !== "terbuka" && !lamaranSaya;
+                  bisaDaftar && user && !adalahKetua && !adalahAnggota && !timDiikuti && t.status !== "terbuka" && !lamaranSaya;
                 const urlChat = linkAman(t.link_kontak_tim);
                 const tampilChat = (adalahKetua || adalahAnggota) && !!urlChat;
                 const tampilLapor = !!user && !adalahKetua && !adalahAnggota;
                 const tampilBatalLamar = lamarKeSini && lamaranSaya?.status === "menunggu";
                 const tampilKeluarTim = adalahAnggota && !adalahKetua;
                 const adaAksiKartu =
-                  bisaLamar || tampilTutupInfo || tampilChat || tampilLapor || tampilBatalLamar || tampilKeluarTim;
+                  bisaLamar ||
+                  tampilSudahPunyaTimInfo ||
+                  tampilTutupInfo ||
+                  tampilChat ||
+                  tampilLapor ||
+                  tampilBatalLamar ||
+                  tampilKeluarTim;
 
                 return (
                   <li
@@ -736,6 +752,12 @@ async function Detail({
                               Lamar tim ini
                             </TombolAksi>
                           </form>
+                        )}
+
+                        {tampilSudahPunyaTimInfo && (
+                          <p className="w-full text-xs text-muted-foreground">
+                            Kamu sudah tergabung di tim lain di lomba ini, jadi tidak bisa melamar ke sini.
+                          </p>
                         )}
 
                         {tampilTutupInfo && (

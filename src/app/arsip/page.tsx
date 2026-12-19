@@ -70,7 +70,7 @@ async function Isi() {
             </p>
             <div className="mt-6">
               <Link href="/lomba" className={GAYA.primer}>
-                <span>Lihat katalog lomba</span>
+                <span>Lihat daftar lomba</span>
                 <ArrowRight aria-hidden="true" className="size-4" />
               </Link>
             </div>

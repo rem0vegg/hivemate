@@ -31,16 +31,47 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
   const { data: profil } = await supabase.from("profiles").select("id").eq("id", user.id).maybeSingle();
   if (!profil) redirect("/profil/lengkapi");
 
-  const [nav, { data: lomba }, { data: timKetua }] = await Promise.all([
+  const [nav, { data: lomba }, { data: timKetua }, { data: keanggotaan }, { data: lamaranAktif }] = await Promise.all([
     ambilKonteksNav(supabase, user.id),
     supabase.from("competitions").select("id, name, status, event_date, register_deadline").eq("id", id).maybeSingle(),
     supabase.from("teams").select("id").eq("competition_id", id).eq("leader_id", user.id).maybeSingle(),
+    supabase
+      .from("team_members")
+      .select("team_id, teams!inner(competition_id)")
+      .eq("user_id", user.id)
+      .eq("teams.competition_id", id)
+      .limit(1),
+    supabase
+      .from("team_applications")
+      .select("id")
+      .eq("competition_id", id)
+      .eq("user_id", user.id)
+      .eq("status", "menunggu")
+      .limit(1),
   ]);
 
   if (!lomba) notFound();
 
+  // Satu pemain satu posisi per lomba (STATES_LOMBA.md, bagian 5).
+  const timDiikuti = timKetua?.id ?? keanggotaan?.[0]?.team_id ?? null;
+  const punyaLamaran = Boolean(lamaranAktif && lamaranAktif.length > 0);
   const tutup = keadaanLomba(lomba) !== "tayang";
-  const terblokir = tutup || !!timKetua;
+  const terblokir = tutup || Boolean(timDiikuti) || punyaLamaran;
+
+  const judulBlokir = tutup
+    ? "Pendaftaran lomba sudah ditutup"
+    : timKetua
+      ? "Kamu sudah memimpin tim di lomba ini"
+      : timDiikuti
+        ? "Kamu sudah tergabung di tim di lomba ini"
+        : "Kamu masih punya lamaran yang menunggu";
+  const pesanBlokir = tutup
+    ? "Pendaftaran untuk lomba ini sudah ditutup, jadi tim baru tidak bisa dibuat."
+    : timKetua
+      ? "Kamu sudah menjadi ketua tim di lomba ini. Satu akun hanya bisa memimpin satu tim per lomba."
+      : timDiikuti
+        ? "Kamu sudah tergabung di sebuah tim di lomba ini. Keluar dari tim itu dulu kalau mau membuat tim baru."
+        : "Kamu masih punya lamaran yang menunggu di lomba ini. Batalkan lamaran itu dulu kalau mau membuat tim baru.";
 
   return (
     <>
@@ -51,7 +82,7 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
             href="/lomba"
             className="inline-flex min-h-11 shrink-0 items-center rounded text-accent-link underline decoration-accent-link/50 underline-offset-4 transition-colors hover:decoration-accent-link focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-link/80"
           >
-            Katalog
+            Lomba
           </Link>
           <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
           <Link
@@ -92,13 +123,9 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
               </div>
               <div className="flex flex-col gap-1.5">
                 <h2 id="judul-terblokir" className="text-lg font-semibold text-foreground">
-                  {tutup ? "Pendaftaran lomba sudah ditutup" : "Kamu sudah memimpin tim di lomba ini"}
+                  {judulBlokir}
                 </h2>
-                <p className="text-sm leading-relaxed text-muted-foreground">
-                  {tutup
-                    ? "Pendaftaran untuk lomba ini sudah ditutup, jadi tim baru tidak bisa dibuat."
-                    : "Kamu sudah menjadi ketua tim di lomba ini. Satu akun hanya bisa memimpin satu tim per lomba."}
-                </p>
+                <p className="text-sm leading-relaxed text-muted-foreground">{pesanBlokir}</p>
               </div>
             </div>
 
@@ -109,18 +136,22 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
                     Kembali ke halaman lomba
                   </Link>
                   <Link href="/lomba" className={`${GAYA.sekunder} w-full sm:w-auto`}>
-                    Jelajahi katalog lomba
+                    Jelajahi daftar lomba
                   </Link>
                 </>
-              ) : (
+              ) : timDiikuti ? (
                 <>
-                  <Link href={`/lomba/${id}#tim-${timKetua!.id}`} className={`${GAYA.primer} w-full sm:w-auto`}>
+                  <Link href={`/lomba/${id}#tim-${timDiikuti}`} className={`${GAYA.primer} w-full sm:w-auto`}>
                     Lihat tim kamu
                   </Link>
                   <Link href={`/lomba/${id}`} className={`${GAYA.sekunder} w-full sm:w-auto`}>
                     Kembali ke halaman lomba
                   </Link>
                 </>
+              ) : (
+                <Link href={`/lomba/${id}`} className={`${GAYA.primer} w-full sm:w-auto`}>
+                  Kembali ke halaman lomba
+                </Link>
               )}
             </div>
           </section>

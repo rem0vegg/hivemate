@@ -256,7 +256,7 @@ export default function FormLengkapi({ tahunIni, email }: { tahunIni: number; em
                         ? "border-[#818CE4] bg-[#1B267E] font-medium text-[#F5F3FF]"
                         : err.level
                           ? "border-[#FF8FA3]/60 bg-[#1C1C3A]/50 text-[#F5F3FF] hover:border-[#FF8FA3]"
-                          : "border-[#353566] bg-[#1C1C3A]/50 text-[#F5F3FF] hover:border-[#5C5C94]"
+                          : "border-[#6E6EA8] bg-[#1C1C3A]/50 text-[#F5F3FF] hover:border-[#A5A5D8]"
                     }`}
                   >
                     <input
@@ -331,7 +331,7 @@ export default function FormLengkapi({ tahunIni, email }: { tahunIni: number; em
                         ? "border-[#818CE4] bg-[#1B267E] font-medium text-[#F5F3FF]"
                         : err.categories
                           ? "border-[#FF8FA3]/60 bg-[#1C1C3A]/50 text-[#F5F3FF] hover:border-[#FF8FA3]"
-                          : "border-[#353566] bg-[#1C1C3A]/50 text-[#F5F3FF] hover:border-[#5C5C94]"
+                          : "border-[#6E6EA8] bg-[#1C1C3A]/50 text-[#F5F3FF] hover:border-[#A5A5D8]"
                     }`}
                   >
                     <input

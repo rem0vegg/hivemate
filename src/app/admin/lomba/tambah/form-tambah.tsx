@@ -456,7 +456,7 @@ export default function FormTambah() {
                 maxLength={5000}
                 rows={4}
                 placeholder="Contoh: Binus Cyber CTF 2027 diselenggarakan oleh HMIF. Batas pendaftaran 10 Feb 2027, pelaksanaan 20 Feb 2027. https://www.instagram.com/p/..."
-                className="w-full rounded-lg border border-border bg-card px-3 py-2.5 text-sm text-foreground placeholder:text-placeholder transition-colors focus-visible:border-accent-link focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-link/40"
+                className="w-full rounded-lg border border-[#6E6EA8] bg-card px-3 py-2.5 text-sm text-foreground placeholder:text-placeholder transition-colors focus-visible:border-accent-link focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-link/40"
               />
             </div>
 

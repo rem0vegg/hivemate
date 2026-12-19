@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Plus, RotateCcw, SearchX, Trophy } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { keadaanLomba, type KeadaanLomba } from "@/lib/lomba";
+import { URUTAN_LOMBA, keadaanLomba, pembandingLomba, type KeadaanLomba } from "@/lib/lomba";
 import { ambilKonteksNav } from "@/lib/nav";
 import { GAYA } from "@/lib/gaya";
 import NavigasiUtama from "@/components/nav-utama";
@@ -15,7 +15,6 @@ import PesanAksi from "@/components/pesan-aksi";
 
 // Nilai di luar daftar ini dianggap tidak valid dan kembali ke nilai awal (STATES_LOMBA.md, bagian 6f).
 const STATUS_FILTER = ["semua", "tayang", "ditutup", "selesai"] as const;
-const URUTAN = ["terdekat", "ramai", "az"] as const;
 
 type StatusFilter = (typeof STATUS_FILTER)[number];
 
@@ -58,7 +57,7 @@ async function Katalog({
   await connection();
   const params = await searchParams;
   const status = pilih(params.status, STATUS_FILTER, "semua");
-  const urutan = pilih(params.urutkan, URUTAN, "terdekat");
+  const urutan = pilih(params.urutkan, URUTAN_LOMBA, "terdekat");
   // Pencarian: teks biasa, maksimal 80 karakter. Parameter berulang dianggap kosong.
   const q = typeof params.q === "string" ? params.q.trim().slice(0, 80) : "";
   const qKecil = q.toLocaleLowerCase("id-ID");
@@ -93,25 +92,26 @@ async function Katalog({
     }
   }
 
-  let lomba = status === "semua"
-    ? semua
-    : semua.filter((l) => keadaanLomba(l, hariIni) === KEADAAN_DARI_FILTER[status]);
+  // Pencarian dulu, supaya jumlah di tiap chip Status mengikuti kata yang dicari.
+  const cocok = qKecil
+    ? semua.filter((l) =>
+        l.name.toLocaleLowerCase("id-ID").includes(qKecil) ||
+        l.organizer.toLocaleLowerCase("id-ID").includes(qKecil),
+      )
+    : semua;
 
-  if (qKecil) {
-    lomba = lomba.filter((l) =>
-      l.name.toLocaleLowerCase("id-ID").includes(qKecil) ||
-      l.organizer.toLocaleLowerCase("id-ID").includes(qKecil),
-    );
+  const jumlahStatus: Record<StatusFilter, number> = { semua: cocok.length, tayang: 0, ditutup: 0, selesai: 0 };
+  for (const l of cocok) {
+    const k = keadaanLomba(l, hariIni);
+    if (k === "tayang") jumlahStatus.tayang += 1;
+    else if (k === "pendaftaran-ditutup") jumlahStatus.ditutup += 1;
+    else jumlahStatus.selesai += 1;
   }
 
-  lomba = [...lomba].sort((a, b) => {
-    if (urutan === "ramai") {
-      return (jumlahTim.get(b.id) ?? 0) - (jumlahTim.get(a.id) ?? 0)
-        || a.register_deadline.localeCompare(b.register_deadline);
-    }
-    if (urutan === "az") return a.name.localeCompare(b.name, "id");
-    return a.register_deadline.localeCompare(b.register_deadline);
-  });
+  const lomba = (status === "semua"
+    ? [...cocok]
+    : cocok.filter((l) => keadaanLomba(l, hariIni) === KEADAAN_DARI_FILTER[status])
+  ).sort(pembandingLomba(urutan, hariIni, jumlahTim));
 
   const deskripsiKosongFilter =
     q && status !== "semua"
@@ -128,7 +128,7 @@ async function Katalog({
       <main id="main-content" className="mx-auto w-full max-w-5xl p-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-medium uppercase tracking-[0.06em] text-muted-foreground">Katalog lomba</p>
+            <p className="text-xs font-medium uppercase tracking-[0.06em] text-muted-foreground">Daftar lomba</p>
             <h1 className="mt-2 text-3xl font-semibold">Pilih lomba, lalu cari tim.</h1>
           </div>
           <Link href="/usulan" className={GAYA.sekunder}>
@@ -141,6 +141,7 @@ async function Katalog({
           qAwal={q}
           statusAwal={status}
           urutanAwal={urutan}
+          jumlah={jumlahStatus}
           jumlahTampil={lomba.length}
           jumlahTotal={semua.length}
           adaError={Boolean(error)}
@@ -163,7 +164,7 @@ async function Katalog({
             </h2>
             <p className="mt-1.5 max-w-md text-sm text-muted-foreground">
               {semua.length === 0
-                ? "Punya informasi kompetisi CTF terbaru? Usulkan agar bisa tampil di katalog dan tim lain bisa ikut bergabung."
+                ? "Punya informasi kompetisi CTF terbaru? Usulkan agar bisa tampil di daftar lomba dan tim lain bisa ikut bergabung."
                 : deskripsiKosongFilter}
             </p>
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">

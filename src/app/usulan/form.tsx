@@ -244,14 +244,26 @@ export default function FormUsulan({
 
   function terapkanHasilParse(teks: string) {
     const hasil = parseUsulan(teks);
-    const terisiOtomatis = WAJIB.filter((k) => Boolean(hasil[k]));
+    const terbaca = WAJIB.filter((k) => Boolean(hasil[k]));
 
-    if (terisiOtomatis.length === 0) {
+    if (terbaca.length === 0) {
       setStatusParse({
         jenis: "info",
         judul: "Tidak ada info lomba yang dikenali dari caption ini.",
         detail:
           "Pastikan teks memuat tanggal atau link https://, atau isi bidang di bawah secara manual.",
+      });
+      return;
+    }
+
+    // Hanya isian yang masih kosong. Yang sudah diketik user tidak boleh tertimpa.
+    const terisiOtomatis = terbaca.filter((k) => values[k].trim() === "");
+
+    if (terisiOtomatis.length === 0) {
+      setStatusParse({
+        jenis: "info",
+        judul: "Isian yang bisa dibaca dari caption sudah terisi, jadi tidak ada yang diubah.",
+        detail: "Kosongkan kolom tertentu dulu jika ingin mengisinya ulang dari caption.",
       });
       return;
     }
@@ -280,11 +292,11 @@ export default function FormUsulan({
     const belumTerisi = WAJIB.filter((k) => !nextValues[k].trim());
     setStatusParse({
       jenis: "sukses",
-      judul: `${terisiOtomatis.length} bidang diisi otomatis: ${daftarTerisi}.`,
+      judul: `${terisiOtomatis.length} bidang kosong diisi otomatis: ${daftarTerisi}.`,
       detail:
         belumTerisi.length > 0
-          ? `Periksa kembali hasilnya dan lengkapi manual: ${belumTerisi.map((k) => LABEL_FIELD[k]).join(", ")}.`
-          : "Semua bidang wajib sudah terisi. Periksa kembali sebelum mengirim.",
+          ? `Isian yang sudah kamu tulis tidak diubah. Periksa kembali hasilnya dan lengkapi manual: ${belumTerisi.map((k) => LABEL_FIELD[k]).join(", ")}.`
+          : "Isian yang sudah kamu tulis tidak diubah. Semua bidang wajib sudah terisi — periksa kembali sebelum mengirim.",
     });
   }
 
@@ -390,7 +402,7 @@ export default function FormUsulan({
                 maxLength={5000}
                 rows={4}
                 placeholder="Contoh: Hivemate CTF 2027 diselenggarakan oleh HMIF. Batas pendaftaran 10 Jan 2027, pelaksanaan 20 Jan 2027. https://www.instagram.com/p/..."
-                className="w-full rounded-lg border border-border bg-card px-3 py-2.5 text-sm text-foreground placeholder:text-placeholder transition-colors focus-visible:border-accent-link focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-link/40"
+                className="w-full rounded-lg border border-[#6E6EA8] bg-card px-3 py-2.5 text-sm text-foreground placeholder:text-placeholder transition-colors focus-visible:border-accent-link focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-link/40"
               />
             </div>
 

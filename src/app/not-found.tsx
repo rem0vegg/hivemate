@@ -12,7 +12,7 @@ export default function NotFound() {
         </p>
       </div>
       <Link href="/lomba" className={`self-start ${GAYA.primer}`}>
-        Kembali ke katalog
+        Kembali ke daftar lomba
       </Link>
     </main>
   );

@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { formatTanggalJamWib } from "@/lib/lomba";
-import { abaikanLaporan, tangguhkanTim } from "./actions";
+import { abaikanLaporan, pulihkanTim, tangguhkanTim } from "./actions";
 import NavAdmin from "@/components/nav-admin";
 import KonfirmasiAksi from "@/components/konfirmasi-aksi";
 import PesanAksi from "@/components/pesan-aksi";
@@ -24,13 +24,15 @@ import { GAYA } from "@/lib/gaya";
 
 const PESAN: Record<string, string> = {
   ditangguhkan: "Tim ditangguhkan. Ketua mendapat notifikasi.",
+  dipulihkan: "Penangguhan dicabut. Tim tampil lagi di daftar lomba dan ketua mendapat notifikasi.",
+  "bukan-ditangguhkan": "Tim ini sudah tidak ditangguhkan. Daftar sudah diperbarui.",
   diabaikan: "Laporan diabaikan.",
   "sudah-ditinjau": "Laporan ini sudah ditinjau. Daftar sudah diperbarui.",
   "alasan-pendek": "Alasan penangguhan minimal 5 karakter.",
   "belum-konfirmasi": "Centang konfirmasi dulu sebelum menangguhkan tim.",
   gagal: "Aksi belum berhasil. Muat ulang halaman, lalu coba lagi.",
 };
-const SUKSES = new Set(["ditangguhkan", "diabaikan"]);
+const SUKSES = new Set(["ditangguhkan", "dipulihkan", "diabaikan"]);
 
 export default function AdminLaporanPage({ searchParams }: { searchParams: Promise<{ pesan?: string }> }) {
   return (
@@ -55,6 +57,14 @@ type Laporan = {
   } | null;
 };
 
+type TimDitangguhkan = {
+  id: string;
+  name: string;
+  competition_id: string;
+  competition: { name: string } | null;
+  leader: { display_name: string } | null;
+};
+
 async function Isi({ searchParams }: { searchParams: Promise<{ pesan?: string }> }) {
   await connection();
   const { pesan } = await searchParams;
@@ -66,7 +76,7 @@ async function Isi({ searchParams }: { searchParams: Promise<{ pesan?: string }>
   const { data: admin } = await supabase.rpc("apakah_admin");
   if (!admin) notFound();
 
-  const [laporanRes, usulanRes] = await Promise.all([
+  const [laporanRes, usulanRes, ditangguhkanRes, catatanRes] = await Promise.all([
     supabase
       .from("team_reports")
       .select(
@@ -78,10 +88,26 @@ async function Isi({ searchParams }: { searchParams: Promise<{ pesan?: string }>
       .from("competition_proposals")
       .select("id", { count: "exact", head: true })
       .eq("status", "menunggu"),
+    supabase
+      .from("teams")
+      .select("id, name, competition_id, competition:competitions!competition_id(name), leader:profiles!leader_id(display_name)")
+      .eq("status", "ditangguhkan")
+      .order("name", { ascending: true }),
+    supabase
+      .from("team_reports")
+      .select("team_id, admin_note, created_at")
+      .eq("status", "ditangguhkan")
+      .order("created_at", { ascending: false }),
   ]);
   const daftar = (laporanRes.data ?? []) as unknown as Laporan[];
   const usulanMenunggu = usulanRes.count ?? 0;
   const gagalMuat = Boolean(laporanRes.error);
+  const timDitangguhkan = (ditangguhkanRes.data ?? []) as unknown as TimDitangguhkan[];
+  // Alasan terbaru per tim, supaya admin tahu mengapa tim ditangguhkan sebelum memulihkannya.
+  const alasanTim = new Map<string, string>();
+  for (const c of (catatanRes.data ?? []) as { team_id: string; admin_note: string | null }[]) {
+    if (c.admin_note && !alasanTim.has(c.team_id)) alasanTim.set(c.team_id, c.admin_note);
+  }
 
   return (
     <>
@@ -246,6 +272,55 @@ async function Isi({ searchParams }: { searchParams: Promise<{ pesan?: string }>
             })}
           </ul>
         ) : null}
+
+        <section aria-labelledby="judul-ditangguhkan" className="flex flex-col gap-4">
+          <div>
+            <h2 id="judul-ditangguhkan" className="text-xl font-semibold text-foreground">
+              Tim ditangguhkan
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {timDitangguhkan.length} tim sedang disembunyikan dari pengguna. Pulihkan kalau penangguhan keliru atau masalahnya sudah selesai.
+            </p>
+          </div>
+
+          {timDitangguhkan.length === 0 ? (
+            <p className="rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">
+              Tidak ada tim yang sedang ditangguhkan.
+            </p>
+          ) : (
+            <ul className="flex flex-col gap-4">
+              {timDitangguhkan.map((t) => (
+                <li key={t.id} className="rounded-2xl border border-border bg-card p-5">
+                  <p className="text-xs text-muted-foreground">
+                    {t.competition?.name ?? "Lomba"} · Ketua: {t.leader?.display_name ?? "—"}
+                  </p>
+                  <h3 className="mt-1 break-words text-lg font-semibold text-foreground">{t.name}</h3>
+                  {alasanTim.get(t.id) && (
+                    <p className="mt-3 text-sm text-foreground">
+                      Alasan penangguhan: {alasanTim.get(t.id)}
+                    </p>
+                  )}
+                  <div className="mt-4 flex flex-wrap items-start gap-3 border-t border-border pt-4">
+                    <Link href={`/lomba/${t.competition_id}#tim-${t.id}`} className={GAYA.sekunder}>
+                      Lihat tim
+                    </Link>
+                    <KonfirmasiAksi label="Pulihkan tim" className="open:w-full">
+                      <p className="text-sm text-muted-foreground">
+                        Tim tampil lagi di daftar lomba dan ketua mendapat notifikasi. Status kembali ke terbuka, atau penuh kalau slotnya sudah terisi.
+                      </p>
+                      <form action={pulihkanTim}>
+                        <input type="hidden" name="id" value={t.id} />
+                        <TombolAksi className={GAYA.primer} teksPending="Memulihkan...">
+                          Ya, pulihkan tim
+                        </TombolAksi>
+                      </form>
+                    </KonfirmasiAksi>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       </main>
     </>
   );

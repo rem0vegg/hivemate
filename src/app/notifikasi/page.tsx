@@ -166,7 +166,7 @@ async function Daftar({ searchParams }: { searchParams: NotifikasiSearchParams }
               Kabar tentang lamaran tim dan usulan lombamu akan muncul di sini begitu ada pembaruan.
             </p>
             <Link href="/lomba" className={`mt-2 ${GAYA.primer}`}>
-              <span>Jelajahi katalog lomba</span>
+              <span>Jelajahi daftar lomba</span>
               <ArrowRight aria-hidden="true" className="size-4" />
             </Link>
           </div>
@@ -184,7 +184,7 @@ async function Daftar({ searchParams }: { searchParams: NotifikasiSearchParams }
                 Lihat semua notifikasi
               </Link>
               <Link href="/lomba" className={GAYA.primer}>
-                <span>Jelajahi katalog lomba</span>
+                <span>Jelajahi daftar lomba</span>
                 <ArrowRight aria-hidden="true" className="size-4" />
               </Link>
             </div>

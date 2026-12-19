@@ -102,7 +102,7 @@ async function Isi() {
             >
               <Trophy className="size-6" />
             </span>
-            <h2 className="mt-4 text-lg font-semibold text-foreground">Belum ada lomba di katalog</h2>
+            <h2 className="mt-4 text-lg font-semibold text-foreground">Belum ada lomba</h2>
             <p className="mt-1.5 max-w-md text-sm text-muted-foreground">
               Tambahkan lomba CTF pertama agar mahasiswa dapat membentuk tim dan mulai mencari rekan.
             </p>

@@ -137,7 +137,7 @@ async function Isi({
             Usulkan lomba baru
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Bagikan info lomba yang belum ada di katalog. Admin akan meninjau
+            Bagikan info lomba yang belum ada di daftar lomba. Admin akan meninjau
             usulan sebelum lomba tayang.
           </p>
         </div>
@@ -239,7 +239,7 @@ async function Isi({
                   pada awal bulan depan.
                 </p>
                 <Link href="/lomba" className={`mt-2 ${GAYA.primer}`}>
-                  Jelajahi katalog lomba
+                  Jelajahi daftar lomba
                 </Link>
               </div>
             ) : (
@@ -338,7 +338,7 @@ async function Isi({
                             </p>
                             <p className="text-sm text-foreground">
                               {u.rejection_reason ??
-                                "Usulan belum memenuhi kriteria katalog."}
+                                "Usulan belum memenuhi kriteria daftar lomba."}
                             </p>
                             <p className="text-xs text-muted-foreground">
                               Perbaiki data lalu ajukan ulang selama kuota bulan

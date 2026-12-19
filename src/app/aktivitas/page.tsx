@@ -195,10 +195,10 @@ async function Isi({
             </div>
             <h2 className="text-lg font-semibold text-foreground">Belum ada lamaran tim</h2>
             <p className="max-w-md text-sm text-muted-foreground">
-              Temukan lomba yang sedang dibuka di katalog, pilih tim dengan slot tersedia, lalu kirim lamaran pertamamu.
+              Temukan lomba yang sedang dibuka di daftar lomba, pilih tim dengan slot tersedia, lalu kirim lamaran pertamamu.
             </p>
             <Link href="/lomba" className={`mt-2 ${GAYA.primer}`}>
-              Cari tim di katalog
+              Cari tim di daftar lomba
             </Link>
           </div>
         ) : daftarTersaring.length === 0 ? (

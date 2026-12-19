@@ -53,7 +53,7 @@ async function Isi() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">Tambah lomba</h1>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            Lomba yang disimpan akan langsung tayang di katalog publik.
+            Lomba yang disimpan akan langsung tayang di daftar lomba.
           </p>
         </div>
 
