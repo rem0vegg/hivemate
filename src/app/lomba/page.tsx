@@ -2,27 +2,16 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { Calendar, Plus, Trophy, Users } from "lucide-react";
+import { Plus, RotateCcw, SearchX, Trophy } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { formatTanggal, keadaanLomba, labelKeadaan, linkResmiAman, type KeadaanLomba } from "@/lib/lomba";
+import { keadaanLomba, type KeadaanLomba } from "@/lib/lomba";
 import { ambilKonteksNav } from "@/lib/nav";
 import { GAYA } from "@/lib/gaya";
 import NavigasiUtama from "@/components/nav-utama";
 import FilterLomba from "@/components/filter-lomba";
-import LencanaStatus, { type JenisStatus } from "@/components/lencana-status";
+import KartuLomba, { type DataKartuLomba } from "@/components/kartu-lomba";
 import KerangkaHalaman from "@/components/kerangka-halaman";
 import PesanAksi from "@/components/pesan-aksi";
-
-type Lomba = {
-  id: string;
-  name: string;
-  organizer: string;
-  event_date: string;
-  register_deadline: string;
-  prize_pool: string | null;
-  status: string;
-  poster_url: string | null;
-};
 
 // Nilai di luar daftar ini dianggap tidak valid dan kembali ke nilai awal (STATES_LOMBA.md, bagian 6f).
 const STATUS_FILTER = ["semua", "tayang", "ditutup", "selesai"] as const;
@@ -36,17 +25,11 @@ const KEADAAN_DARI_FILTER: Record<Exclude<StatusFilter, "semua">, KeadaanLomba> 
   selesai: "selesai",
 };
 
-const JENIS_KEADAAN: Record<KeadaanLomba, JenisStatus> = {
-  tayang: "sukses",
-  "pendaftaran-ditutup": "peringatan",
-  selesai: "netral",
+const LABEL_STATUS_EMPTY: Record<Exclude<StatusFilter, "semua">, string> = {
+  tayang: "Dibuka",
+  ditutup: "Ditutup",
+  selesai: "Selesai",
 };
-
-// Dua huruf pertama dari dua kata pertama penyelenggara, mis. "Binus Cyber Security" -> "BC".
-function inisial(nama: string): string {
-  const kata = nama.trim().split(/\s+/).filter(Boolean).slice(0, 2);
-  return kata.map((k) => k[0]?.toLocaleUpperCase("id-ID") ?? "").join("") || "?";
-}
 
 function pilih<T extends readonly string[]>(nilai: string | string[] | undefined, pilihan: T, awal: T[number]): T[number] {
   // Parameter yang berulang (?status=a&status=b) juga dianggap tidak valid.
@@ -98,7 +81,7 @@ async function Katalog({
     supabase.from("teams").select("competition_id, status").neq("status", "ditangguhkan"),
   ]);
 
-  const semua = (data ?? []) as Lomba[];
+  const semua = (data ?? []) as DataKartuLomba[];
 
   // Jumlah tim dan jumlah tim yang masih membuka lowongan per lomba.
   const jumlahTim = new Map<string, number>();
@@ -130,13 +113,22 @@ async function Katalog({
     return a.register_deadline.localeCompare(b.register_deadline);
   });
 
+  const deskripsiKosongFilter =
+    q && status !== "semua"
+      ? `Tidak ada lomba berstatus "${LABEL_STATUS_EMPTY[status]}" yang cocok dengan "${q}". Coba ubah kata kunci atau reset filter.`
+      : q
+        ? `Tidak ada lomba yang cocok dengan "${q}". Periksa ejaan atau gunakan kata kunci yang lebih umum.`
+        : status !== "semua"
+          ? `Belum ada lomba dengan status "${LABEL_STATUS_EMPTY[status]}" saat ini. Coba tampilkan semua status.`
+          : "Coba ubah filter atau pencarian yang digunakan.";
+
   return (
     <>
       <NavigasiUtama aktif="lomba" belumDibaca={nav.belumDibaca} adalahAdmin={nav.adalahAdmin} lebar="max-w-5xl" />
-      <main className="mx-auto w-full max-w-5xl p-6">
+      <main id="main-content" className="mx-auto w-full max-w-5xl p-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-medium uppercase tracking-[0.06em] text-[#B8B5D9]">Katalog lomba</p>
+            <p className="text-xs font-medium uppercase tracking-[0.06em] text-muted-foreground">Katalog lomba</p>
             <h1 className="mt-2 text-3xl font-semibold">Pilih lomba, lalu cari tim.</h1>
           </div>
           <Link href="/usulan" className={GAYA.sekunder}>
@@ -145,106 +137,72 @@ async function Katalog({
           </Link>
         </div>
 
-        <FilterLomba key={`${q}-${status}-${urutan}`} qAwal={q} statusAwal={status} urutanAwal={urutan} />
+        <FilterLomba
+          qAwal={q}
+          statusAwal={status}
+          urutanAwal={urutan}
+          jumlahTampil={lomba.length}
+          jumlahTotal={semua.length}
+          adaError={Boolean(error)}
+        />
 
         {error && (
           <PesanAksi teks="Lomba belum bisa dimuat. Coba muat ulang halaman." className="mt-6" />
         )}
 
         {!error && lomba.length === 0 && (
-          <div className="mt-6 flex flex-col items-start gap-3 rounded-2xl border border-[#353566] bg-[#14142B] p-6">
-            <p className="text-sm text-[#B8B5D9]">
+          <div className="mt-6 flex flex-col items-center rounded-2xl border border-border bg-card px-6 py-12 text-center">
+            <span
+              aria-hidden="true"
+              className="inline-flex size-12 items-center justify-center rounded-xl border border-border bg-secondary text-accent-link"
+            >
+              {semua.length === 0 ? <Trophy className="size-6" /> : <SearchX className="size-6" />}
+            </span>
+            <h2 className="mt-4 text-lg font-semibold text-foreground">
+              {semua.length === 0 ? "Belum ada lomba yang tayang" : "Tidak ada lomba yang cocok"}
+            </h2>
+            <p className="mt-1.5 max-w-md text-sm text-muted-foreground">
               {semua.length === 0
-                ? "Belum ada lomba yang tayang."
-                : "Tidak ada lomba dengan filter atau pencarian ini."}
+                ? "Punya informasi kompetisi CTF terbaru? Usulkan agar bisa tampil di katalog dan tim lain bisa ikut bergabung."
+                : deskripsiKosongFilter}
             </p>
-            {semua.length === 0 ? (
-              <Link href="/usulan" className={GAYA.primer}>
-                Usulkan lomba baru
-              </Link>
-            ) : (
-              <Link href="/lomba" className={GAYA.sekunder}>
-                Reset filter
-              </Link>
-            )}
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+              {semua.length === 0 ? (
+                <Link href="/usulan" className={GAYA.primer}>
+                  <Plus aria-hidden="true" className="size-4" />
+                  <span>Usulkan lomba baru</span>
+                </Link>
+              ) : (
+                <>
+                  <Link href="/lomba" className={GAYA.primer}>
+                    <RotateCcw aria-hidden="true" className="size-4" />
+                    <span>Reset semua filter</span>
+                  </Link>
+                  <Link href="/usulan" className={GAYA.tautan}>
+                    Usulkan lomba baru
+                  </Link>
+                </>
+              )}
+            </div>
           </div>
         )}
 
-        <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {lomba.map((l, i) => {
-            const keadaan = keadaanLomba(l, hariIni);
-            const totalTim = jumlahTim.get(l.id) ?? 0;
-            const terbuka = timTerbuka.get(l.id) ?? 0;
-            const ringkasanTim =
-              totalTim === 0
-                ? "Belum ada tim"
-                : terbuka > 0
-                  ? `${totalTim} tim · ${terbuka} cari anggota`
-                  : `${totalTim} tim · semua penuh`;
-
-            return (
-              <li
+        {!error && lomba.length > 0 && (
+          <ul className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {lomba.map((l, i) => (
+              <KartuLomba
                 key={l.id}
-                className="animate-masuk relative flex flex-col rounded-2xl border border-[#353566] bg-[#14142B] p-5 transition duration-200 ease-out hover:-translate-y-0.5 hover:border-[#5C5C94] focus-within:border-[#818CE4] motion-reduce:transform-none"
-                style={{ animationDelay: `${Math.min(i, 7) * 60}ms` }}
-              >
-                {linkResmiAman(l.poster_url) ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={linkResmiAman(l.poster_url)!}
-                    alt={`Poster ${l.name}`}
-                    loading="lazy"
-                    className="mb-4 h-40 w-full rounded-lg border border-[#353566] object-cover"
-                  />
-                ) : (
-                  <div
-                    aria-hidden="true"
-                    className="mb-4 flex h-40 w-full items-end rounded-lg border border-[#353566] bg-[radial-gradient(circle_at_30%_20%,rgba(34,229,255,0.22),transparent_55%),linear-gradient(135deg,#1F2B8F,#14142B)] p-4"
-                  >
-                    <span className="text-4xl font-semibold tracking-tight text-[#F5F3FF]/70">
-                      {inisial(l.organizer)}
-                    </span>
-                  </div>
-                )}
-
-                <div className="flex items-start justify-between gap-2">
-                  <p className="text-xs text-[#B8B5D9]">{l.organizer}</p>
-                  <LencanaStatus jenis={JENIS_KEADAAN[keadaan]} className="shrink-0">
-                    {keadaan === "tayang" ? "Dibuka" : keadaan === "pendaftaran-ditutup" ? "Ditutup" : "Selesai"}
-                  </LencanaStatus>
-                </div>
-
-                <h2 className="mt-1.5 text-lg font-semibold">
-                  <Link
-                    href={`/lomba/${l.id}`}
-                    className="outline-none after:absolute after:inset-0 focus-visible:underline"
-                  >
-                    {l.name}
-                  </Link>
-                </h2>
-
-                <div className="mt-3 flex flex-col gap-1.5 text-sm text-[#B8B5D9]">
-                  <p className="flex items-center gap-2">
-                    <Calendar aria-hidden="true" className="size-3.5 shrink-0 text-[#818CE4]" />
-                    <span>Daftar s.d. {formatTanggal(l.register_deadline)}</span>
-                  </p>
-                  <p className="flex items-center gap-2">
-                    <Trophy aria-hidden="true" className="size-3.5 shrink-0 text-[#818CE4]" />
-                    <span>{l.prize_pool ?? "Prize pool belum diumumkan"}</span>
-                  </p>
-                  <p className="flex items-center gap-2">
-                    <Users aria-hidden="true" className="size-3.5 shrink-0 text-[#818CE4]" />
-                    <span>{ringkasanTim}</span>
-                  </p>
-                </div>
-
-                <p className="mt-auto pt-4 text-xs text-[#B8B5D9]">
-                  {labelKeadaan(keadaan, l, hariIni)}
-                </p>
-              </li>
-            );
-          })}
-        </ul>
+                lomba={l}
+                keadaan={keadaanLomba(l, hariIni)}
+                hariIni={hariIni}
+                totalTim={jumlahTim.get(l.id) ?? 0}
+                timTerbuka={timTerbuka.get(l.id) ?? 0}
+                mode="katalog"
+                index={i}
+              />
+            ))}
+          </ul>
+        )}
       </main>
     </>
   );

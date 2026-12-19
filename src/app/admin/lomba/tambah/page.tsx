@@ -1,6 +1,8 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
+import { ChevronRight } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import NavAdmin from "@/components/nav-admin";
 import KerangkaHalaman from "@/components/kerangka-halaman";
@@ -27,16 +29,40 @@ async function Isi() {
   return (
     <>
       <NavAdmin aktif="tambah" />
-      <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
+      <main id="main-content" className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
+        <nav aria-label="Breadcrumb" className="flex min-w-0 flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
+          <Link
+            href="/admin/dashboard"
+            className="inline-flex min-h-11 shrink-0 items-center rounded text-accent-link underline decoration-accent-link/50 underline-offset-4 transition-colors hover:decoration-accent-link focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-link/80"
+          >
+            Admin
+          </Link>
+          <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+          <Link
+            href="/admin/lomba"
+            className="inline-flex min-h-11 shrink-0 items-center rounded text-accent-link underline decoration-accent-link/50 underline-offset-4 transition-colors hover:decoration-accent-link focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-link/80"
+          >
+            Lomba
+          </Link>
+          <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+          <span aria-current="page" className="shrink-0 font-medium text-foreground">
+            Tambah lomba
+          </span>
+        </nav>
+
         <div>
-          <p className="text-xs font-medium uppercase tracking-[0.06em] text-[#B8B5D9]">Admin</p>
-          <h1 className="mt-2 text-3xl font-semibold">Tambah lomba</h1>
-          <p className="mt-2 text-sm text-[#B8B5D9]">Lomba langsung tayang di katalog.</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">Tambah lomba</h1>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            Lomba yang disimpan akan langsung tayang di katalog publik.
+          </p>
         </div>
 
-        <div className="max-w-2xl rounded-2xl border border-[#353566] bg-[#14142B] p-6">
+        <section
+          aria-label="Formulir tambah lomba"
+          className="w-full rounded-2xl border border-border bg-card p-6 sm:p-8"
+        >
           <FormTambah />
-        </div>
+        </section>
       </main>
     </>
   );

@@ -2,19 +2,18 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
-import { ArrowLeft } from "lucide-react";
+import { ChevronRight, Lock, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { keadaanLomba } from "@/lib/lomba";
 import { ambilKonteksNav } from "@/lib/nav";
 import { GAYA } from "@/lib/gaya";
 import NavigasiUtama from "@/components/nav-utama";
 import KerangkaHalaman from "@/components/kerangka-halaman";
-import PesanAksi from "@/components/pesan-aksi";
 import FormBuatTim from "./form";
 
 export default function BuatTimPage({ params }: { params: Promise<{ id: string }> }) {
   return (
-    <Suspense fallback={<KerangkaHalaman lebar="max-w-md" kartu={1} kolom={1} label="Memuat form buat tim..." />}>
+    <Suspense fallback={<KerangkaHalaman lebar="max-w-2xl" kartu={1} kolom={1} label="Memuat form buat tim..." />}>
       <Isi params={params} />
     </Suspense>
   );
@@ -24,7 +23,9 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
   await connection();
   const { id } = await params;
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   if (!user) redirect("/masuk");
 
   const { data: profil } = await supabase.from("profiles").select("id").eq("id", user.id).maybeSingle();
@@ -39,36 +40,94 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
   if (!lomba) notFound();
 
   const tutup = keadaanLomba(lomba) !== "tayang";
-  const blokir = tutup
-    ? "Pendaftaran untuk lomba ini sudah ditutup, jadi tim baru tidak bisa dibuat."
-    : timKetua
-      ? "Kamu sudah menjadi ketua tim di lomba ini. Satu akun hanya bisa memimpin satu tim per lomba."
-      : null;
+  const terblokir = tutup || !!timKetua;
 
   return (
     <>
-      <NavigasiUtama belumDibaca={nav.belumDibaca} adalahAdmin={nav.adalahAdmin} lebar="max-w-md" />
-      <main className="mx-auto flex w-full max-w-md flex-col gap-6 p-6">
-        <Link href={`/lomba/${id}`} className={`self-start ${GAYA.tautan}`}>
-          <ArrowLeft aria-hidden="true" className="size-4" />
-          <span>Kembali ke lomba</span>
-        </Link>
+      <NavigasiUtama aktif="lomba" belumDibaca={nav.belumDibaca} adalahAdmin={nav.adalahAdmin} lebar="max-w-3xl" />
+      <main id="main-content" className="mx-auto flex w-full max-w-xl flex-col gap-6 p-6">
+        <nav aria-label="Breadcrumb" className="flex min-w-0 flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
+          <Link
+            href="/lomba"
+            className="inline-flex min-h-11 shrink-0 items-center rounded text-accent-link underline decoration-accent-link/50 underline-offset-4 transition-colors hover:decoration-accent-link focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-link/80"
+          >
+            Katalog
+          </Link>
+          <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+          <Link
+            href={`/lomba/${id}`}
+            className="inline-flex min-h-11 min-w-0 max-w-[14rem] items-center rounded text-accent-link underline decoration-accent-link/50 underline-offset-4 transition-colors hover:decoration-accent-link focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-link/80 sm:max-w-[20rem]"
+          >
+            <span className="truncate">{lomba.name}</span>
+          </Link>
+          <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+          <span aria-current="page" className="shrink-0 font-medium text-foreground">
+            Buat tim
+          </span>
+        </nav>
 
         <div>
-          <p className="text-xs font-medium uppercase tracking-[0.06em] text-[#B8B5D9]">{lomba.name}</p>
-          <h1 className="mt-2 text-3xl font-semibold">Buat tim baru</h1>
-          <p className="mt-2 text-sm text-[#B8B5D9]">Kamu jadi ketua. Tim maksimal 3 orang, termasuk kamu.</p>
+          <p className="text-xs font-medium uppercase tracking-[0.06em] text-muted-foreground">{lomba.name}</p>
+          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">Buat tim baru</h1>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            Kamu otomatis menjadi ketua tim. Setiap tim berisi 2 sampai 3 orang termasuk kamu.
+          </p>
         </div>
 
-        {blokir ? (
-          <div className="flex flex-col items-start gap-4">
-            <PesanAksi teks={blokir} />
-            <Link href={timKetua ? `/lomba/${id}#tim-${timKetua.id}` : `/lomba/${id}`} className={GAYA.primer}>
-              {timKetua ? "Lihat tim kamu" : "Kembali ke halaman lomba"}
-            </Link>
-          </div>
+        {terblokir ? (
+          <section
+            aria-labelledby="judul-terblokir"
+            className="flex flex-col items-start gap-5 rounded-2xl border border-border bg-card p-6"
+          >
+            <div className="flex items-start gap-4">
+              <div
+                className={`flex size-11 shrink-0 items-center justify-center rounded-xl border ${
+                  tutup
+                    ? "border-danger-border/40 bg-danger-border/10 text-destructive"
+                    : "border-warning/40 bg-warning/10 text-warning"
+                }`}
+                aria-hidden="true"
+              >
+                {tutup ? <Lock className="size-5" /> : <Users className="size-5" />}
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <h2 id="judul-terblokir" className="text-lg font-semibold text-foreground">
+                  {tutup ? "Pendaftaran lomba sudah ditutup" : "Kamu sudah memimpin tim di lomba ini"}
+                </h2>
+                <p className="text-sm leading-relaxed text-muted-foreground">
+                  {tutup
+                    ? "Pendaftaran untuk lomba ini sudah ditutup, jadi tim baru tidak bisa dibuat."
+                    : "Kamu sudah menjadi ketua tim di lomba ini. Satu akun hanya bisa memimpin satu tim per lomba."}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex w-full flex-col gap-3 border-t border-border/70 pt-5 sm:flex-row sm:items-center">
+              {tutup ? (
+                <>
+                  <Link href={`/lomba/${id}`} className={`${GAYA.primer} w-full sm:w-auto`}>
+                    Kembali ke halaman lomba
+                  </Link>
+                  <Link href="/lomba" className={`${GAYA.sekunder} w-full sm:w-auto`}>
+                    Jelajahi katalog lomba
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <Link href={`/lomba/${id}#tim-${timKetua!.id}`} className={`${GAYA.primer} w-full sm:w-auto`}>
+                    Lihat tim kamu
+                  </Link>
+                  <Link href={`/lomba/${id}`} className={`${GAYA.sekunder} w-full sm:w-auto`}>
+                    Kembali ke halaman lomba
+                  </Link>
+                </>
+              )}
+            </div>
+          </section>
         ) : (
-          <FormBuatTim competitionId={id} />
+          <section aria-label="Formulir buat tim" className="rounded-2xl border border-border bg-card p-6">
+            <FormBuatTim competitionId={id} />
+          </section>
         )}
       </main>
     </>

@@ -1,8 +1,17 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
+import {
+  ArrowUpRight,
+  Inbox,
+  Info,
+  LayoutDashboard,
+  MessageSquareWarning,
+  ShieldCheck,
+} from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { formatTanggalWaktu } from "@/lib/lomba";
+import { formatTanggalJamWib } from "@/lib/lomba";
 import { abaikanLaporan, tangguhkanTim } from "./actions";
 import NavAdmin from "@/components/nav-admin";
 import KonfirmasiAksi from "@/components/konfirmasi-aksi";
@@ -33,9 +42,17 @@ export default function AdminLaporanPage({ searchParams }: { searchParams: Promi
 
 type Laporan = {
   id: string;
+  team_id: string;
   reason: string;
   created_at: string;
-  team: { name: string; status: string; leader: { display_name: string } | null } | null;
+  team: {
+    id: string;
+    competition_id: string;
+    name: string;
+    status: string;
+    leader: { display_name: string } | null;
+    competition: { name: string } | null;
+  } | null;
 };
 
 async function Isi({ searchParams }: { searchParams: Promise<{ pesan?: string }> }) {
@@ -49,87 +66,186 @@ async function Isi({ searchParams }: { searchParams: Promise<{ pesan?: string }>
   const { data: admin } = await supabase.rpc("apakah_admin");
   if (!admin) notFound();
 
-  const { data } = await supabase
-    .from("team_reports")
-    .select("id, reason, created_at, team:teams!team_id(name, status, leader:profiles!leader_id(display_name))")
-    .eq("status", "menunggu")
-    .order("created_at", { ascending: true });
-  const daftar = (data ?? []) as unknown as Laporan[];
+  const [laporanRes, usulanRes] = await Promise.all([
+    supabase
+      .from("team_reports")
+      .select(
+        "id, team_id, reason, created_at, team:teams!team_id(id, competition_id, name, status, leader:profiles!leader_id(display_name), competition:competitions!competition_id(name))",
+      )
+      .eq("status", "menunggu")
+      .order("created_at", { ascending: true }),
+    supabase
+      .from("competition_proposals")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "menunggu"),
+  ]);
+  const daftar = (laporanRes.data ?? []) as unknown as Laporan[];
+  const usulanMenunggu = usulanRes.count ?? 0;
+  const gagalMuat = Boolean(laporanRes.error);
 
   return (
     <>
-      <NavAdmin aktif="laporan" />
-      <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
+      <NavAdmin
+        aktif="laporan"
+        usulanMenunggu={usulanMenunggu}
+        laporanMenunggu={daftar.length}
+      />
+      <main id="main-content" className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6 sm:p-6">
         <div>
-          <p className="text-xs font-medium uppercase tracking-[0.06em] text-[#B8B5D9]">Admin</p>
-          <h1 className="mt-2 text-3xl font-semibold">Laporan tim menunggu</h1>
-          <p className="mt-2 text-sm text-[#B8B5D9]">{daftar.length} laporan belum ditinjau.</p>
+          <p className="text-xs font-medium uppercase tracking-[0.06em] text-muted-foreground">Admin</p>
+          <h1 className="mt-2 text-3xl font-semibold text-foreground">Laporan tim menunggu</h1>
+          <p className="mt-2 text-sm tabular-nums text-muted-foreground">
+            {daftar.length === 0 ? "Semua laporan sudah ditinjau." : `${daftar.length} laporan belum ditinjau.`}
+          </p>
         </div>
 
         <PesanAksi teks={pesan ? PESAN[pesan] : null} sukses={!!pesan && SUKSES.has(pesan)} />
+        {gagalMuat && <PesanAksi teks="Laporan belum bisa dimuat. Coba muat ulang halaman." />}
 
-        {daftar.length === 0 ? (
-          <p className="rounded-2xl border border-[#353566] bg-[#14142B] p-6 text-sm text-[#B8B5D9]">
-            Tidak ada laporan yang menunggu.
-          </p>
-        ) : (
+        {!gagalMuat && daftar.length === 0 ? (
+          <div className="flex flex-col items-center rounded-2xl border border-border bg-card px-6 py-12 text-center">
+            <span
+              aria-hidden="true"
+              className="inline-flex size-12 items-center justify-center rounded-xl border border-success/30 bg-success/10 text-success"
+            >
+              <ShieldCheck className="size-6" />
+            </span>
+            <h2 className="mt-4 text-lg font-semibold text-foreground">Tidak ada laporan yang menunggu</h2>
+            <p className="mt-1.5 max-w-md text-sm text-muted-foreground">
+              Semua laporan tim sudah ditinjau. Kamu bisa kembali memantau ringkasan aktivitas atau meninjau antrean usulan lomba.
+            </p>
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+              <Link href="/admin/dashboard" className={GAYA.primer}>
+                <LayoutDashboard aria-hidden="true" className="size-4" />
+                <span>Kembali ke Dashboard</span>
+              </Link>
+              <Link href="/admin/usulan" className={GAYA.sekunder}>
+                <Inbox aria-hidden="true" className="size-4" />
+                <span>
+                  Lihat antrean usulan{usulanMenunggu > 0 ? ` (${usulanMenunggu})` : ""}
+                </span>
+              </Link>
+            </div>
+          </div>
+        ) : !gagalMuat ? (
           <ul className="flex flex-col gap-4">
-            {daftar.map((l) => (
-              <li key={l.id} className="rounded-2xl border border-[#353566] bg-[#14142B] p-5">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <p className="text-xs text-[#B8B5D9]">
-                      Ketua: {l.team?.leader?.display_name ?? "—"} · Dilaporkan {formatTanggalWaktu(l.created_at)}
-                    </p>
-                    <h2 className="mt-1 text-lg font-semibold">{l.team?.name ?? "Tim tidak ditemukan"}</h2>
+            {daftar.map((l) => {
+              const sudahDitangguhkan = l.team?.status === "ditangguhkan";
+              return (
+                <li key={l.id} className="rounded-2xl border border-border bg-card p-5">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="break-words text-xs text-muted-foreground">
+                        Ketua: {l.team?.leader?.display_name ?? "—"}
+                        {l.team?.competition?.name ? ` · Lomba: ${l.team.competition.name}` : ""}
+                        {" · "}Dilaporkan {formatTanggalJamWib(l.created_at)}
+                      </p>
+                      <h2 className="mt-1 break-words text-lg font-semibold text-foreground">
+                        {l.team?.name ?? "Tim tidak ditemukan"}
+                      </h2>
+                    </div>
+                    {sudahDitangguhkan && (
+                      <LencanaStatus jenis="bahaya" className="shrink-0">
+                        Sudah ditangguhkan
+                      </LencanaStatus>
+                    )}
                   </div>
-                  {l.team?.status === "ditangguhkan" && <LencanaStatus jenis="bahaya">Sudah ditangguhkan</LencanaStatus>}
-                </div>
 
-                <p className="mt-3 text-sm text-[#F5F3FF]">Alasan pelapor: {l.reason}</p>
-
-                <div className="mt-4 flex flex-wrap items-start gap-3 border-t border-[#353566] pt-4">
-                  <KonfirmasiAksi label="Tangguhkan tim" bahaya>
-                    <form action={tangguhkanTim} className="flex flex-col gap-3">
-                      <input type="hidden" name="id" value={l.id} />
-                      <label htmlFor={`alasan-${l.id}`} className="text-sm font-medium">
-                        Alasan penangguhan (minimal 5 karakter)
-                      </label>
-                      <TeksBerhitung
-                        id={`alasan-${l.id}`}
-                        name="alasan"
-                        minLength={5}
-                        maxLength={300}
-                        rows={2}
-                        required
-                        placeholder="Jelaskan alasan penangguhan tim..."
-                      />
-                      <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
-                        <input type="checkbox" name="konfirmasi" required className="h-5 w-5 accent-[#FF8FA3]" />
-                        Saya yakin tim ini ditangguhkan. Ketua akan mendapat notifikasi.
-                      </label>
-                      <TombolAksi className={`self-start ${GAYA.bahaya}`} teksPending="Menangguhkan...">
-                        Ya, tangguhkan tim
-                      </TombolAksi>
-                    </form>
-                  </KonfirmasiAksi>
-
-                  <KonfirmasiAksi label="Abaikan laporan">
-                    <p className="text-sm text-[#B8B5D9]">
-                      Laporan ditandai selesai tanpa menangguhkan tim.
+                  <div className="mt-4 rounded-xl border border-border bg-secondary/60 p-4">
+                    <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+                      <MessageSquareWarning aria-hidden="true" className="size-3.5 shrink-0 text-warning" />
+                      <span>Alasan laporan</span>
                     </p>
-                    <form action={abaikanLaporan}>
-                      <input type="hidden" name="id" value={l.id} />
-                      <TombolAksi className={GAYA.sekunder} teksPending="Mengabaikan...">
-                        Ya, abaikan laporan
-                      </TombolAksi>
-                    </form>
-                  </KonfirmasiAksi>
-                </div>
-              </li>
-            ))}
+                    <blockquote className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">
+                      {l.reason}
+                    </blockquote>
+                  </div>
+
+                  {l.team?.competition_id && l.team?.id && (
+                    <div className="mt-3">
+                      <Link
+                        href={`/lomba/${l.team.competition_id}#tim-${l.team.id}`}
+                        className={GAYA.tautan}
+                      >
+                        <span>Periksa tim di halaman lomba</span>
+                        <ArrowUpRight aria-hidden="true" className="size-4 shrink-0" />
+                      </Link>
+                    </div>
+                  )}
+
+                  {sudahDitangguhkan && (
+                    <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-border bg-secondary/40 px-3.5 py-3 text-xs leading-relaxed text-muted-foreground">
+                      <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-accent-link" />
+                      <p>Tim ini sudah ditangguhkan. Kamu bisa mengabaikan/menutup laporan duplikat ini.</p>
+                    </div>
+                  )}
+
+                  <div className="mt-4 flex flex-wrap items-start gap-3 border-t border-border pt-4">
+                    {!sudahDitangguhkan ? (
+                      <>
+                        <KonfirmasiAksi label="Tangguhkan tim" bahaya className="open:w-full">
+                          <form action={tangguhkanTim} className="flex flex-col gap-3">
+                            <input type="hidden" name="id" value={l.id} />
+                            <label htmlFor={`alasan-${l.id}`} className="text-sm font-medium text-foreground">
+                              Alasan penangguhan (minimal 5 karakter)
+                            </label>
+                            <TeksBerhitung
+                              id={`alasan-${l.id}`}
+                              name="alasan"
+                              minLength={5}
+                              maxLength={300}
+                              rows={3}
+                              required
+                              placeholder="Jelaskan alasan penangguhan tim..."
+                            />
+                            <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm text-foreground">
+                              <input
+                                type="checkbox"
+                                name="konfirmasi"
+                                required
+                                className="mt-0.5 h-5 w-5 shrink-0 accent-destructive"
+                              />
+                              <span>
+                                Saya yakin tim ini ditangguhkan. Tim akan disembunyikan dan ketua mendapat notifikasi.
+                              </span>
+                            </label>
+                            <TombolAksi className={`self-start ${GAYA.bahaya}`} teksPending="Menangguhkan...">
+                              Ya, tangguhkan tim
+                            </TombolAksi>
+                          </form>
+                        </KonfirmasiAksi>
+
+                        <KonfirmasiAksi label="Abaikan laporan" className="open:w-full">
+                          <p className="text-sm text-muted-foreground">
+                            Laporan ditandai selesai tanpa menangguhkan tim.
+                          </p>
+                          <form action={abaikanLaporan}>
+                            <input type="hidden" name="id" value={l.id} />
+                            <TombolAksi className={GAYA.sekunder} teksPending="Mengabaikan...">
+                              Ya, abaikan laporan
+                            </TombolAksi>
+                          </form>
+                        </KonfirmasiAksi>
+                      </>
+                    ) : (
+                      <KonfirmasiAksi label="Tutup laporan" className="open:w-full">
+                        <p className="text-sm text-muted-foreground">
+                          Laporan duplikat ini akan ditandai selesai. Status penangguhan tim tidak berubah.
+                        </p>
+                        <form action={abaikanLaporan}>
+                          <input type="hidden" name="id" value={l.id} />
+                          <TombolAksi className={GAYA.primer} teksPending="Menutup...">
+                            Ya, tutup laporan
+                          </TombolAksi>
+                        </form>
+                      </KonfirmasiAksi>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
           </ul>
-        )}
+        ) : null}
       </main>
     </>
   );

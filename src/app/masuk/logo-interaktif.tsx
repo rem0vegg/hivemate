@@ -8,7 +8,7 @@ const LOGO = "/brand/logo-hivemate.png";
 // Logo yang merespons kursor: tilt 3D, glow yang mengikuti pointer, sapuan cahaya saat masuk,
 // dan denyut halus saat ditekan. Semua efek pointer dimatikan jika user minta gerak dikurangi.
 export default function LogoInteraktif() {
-  const kurangiGerak = useReducedMotion();
+  const kurangiGerak = Boolean(useReducedMotion());
   const wadah = useRef<HTMLDivElement>(null);
 
   // Posisi pointer dinormalkan ke rentang -0,5 .. 0,5 di dalam area logo.
@@ -25,6 +25,7 @@ export default function LogoInteraktif() {
   const saatGerak = (e: PointerEvent<HTMLDivElement>) => {
     if (kurangiGerak || !wadah.current) return;
     const r = wadah.current.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) return;
     px.set((e.clientX - r.left) / r.width - 0.5);
     py.set((e.clientY - r.top) / r.height - 0.5);
   };
@@ -49,24 +50,24 @@ export default function LogoInteraktif() {
       ref={wadah}
       onPointerMove={saatGerak}
       onPointerLeave={saatKeluar}
-      className="relative flex items-center justify-center p-10 [perspective:900px]"
+      className="relative flex shrink-0 items-center justify-center p-1 [perspective:900px] md:p-4"
     >
       {/* Glow di belakang logo, mengikuti kursor */}
       <motion.div
         aria-hidden
-        className="pointer-events-none absolute h-72 w-72 rounded-full bg-[radial-gradient(circle,rgba(34,229,255,0.28),transparent_65%)] blur-2xl"
+        className="pointer-events-none absolute h-24 w-24 rounded-full bg-[radial-gradient(circle,rgba(34,229,255,0.28),transparent_65%)] blur-xl md:h-64 md:w-64 md:blur-2xl"
         style={kurangiGerak ? undefined : { x: glowX, y: glowY }}
-        initial={{ opacity: 0 }}
+        initial={kurangiGerak ? false : { opacity: 0 }}
         animate={{ opacity: 1 }}
-        transition={{ duration: 1.2, ease: "easeOut" }}
+        transition={kurangiGerak ? { duration: 0 } : { duration: 1.2, ease: "easeOut" }}
       />
 
       <motion.div
         className="relative"
         style={kurangiGerak ? undefined : { rotateX: rotasiX, rotateY: rotasiY, transformStyle: "preserve-3d" }}
-        initial={kurangiGerak ? false : { opacity: 0, scale: 0.8, filter: "blur(8px)" }}
+        initial={kurangiGerak ? false : { opacity: 0, scale: 0.85, filter: "blur(8px)" }}
         animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
-        transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
+        transition={kurangiGerak ? { duration: 0 } : { duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
         whileTap={kurangiGerak ? undefined : { scale: 0.96 }}
       >
         <motion.img
@@ -75,7 +76,7 @@ export default function LogoInteraktif() {
           width={240}
           height={240}
           draggable={false}
-          className="h-40 w-40 select-none md:h-60 md:w-60"
+          className="h-20 w-20 select-none md:h-48 md:w-48"
           animate={kurangiGerak ? undefined : { y: [0, -8, 0] }}
           transition={kurangiGerak ? undefined : { duration: 4, ease: "easeInOut", repeat: Infinity }}
         />

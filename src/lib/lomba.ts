@@ -36,6 +36,25 @@ export function formatTanggalWaktu(iso: string): string {
   });
 }
 
+// Format timestamp penuh (created_at) ke tanggal dan jam WIB, misal "17 Des 2026, 14:30 WIB".
+export function formatTanggalJamWib(iso: string): string {
+  const dt = new Date(iso);
+  if (Number.isNaN(dt.getTime())) return iso;
+  const tanggal = dt.toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Jakarta",
+  });
+  const jam = new Intl.DateTimeFormat("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone: "Asia/Jakarta",
+  }).format(dt);
+  return `${tanggal}, ${jam} WIB`;
+}
+
 export function keadaanLomba(l: LombaTanggal, hariIni: string = hariIniWib()): KeadaanLomba {
   if (l.status === "selesai" || hariIni > l.event_date) return "selesai";
   if (l.status === "ditutup" || hariIni > l.register_deadline) return "pendaftaran-ditutup";
